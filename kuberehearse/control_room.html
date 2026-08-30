@@ -29,7 +29,7 @@
     .actions{display:flex;align-items:center;gap:17px;flex-wrap:wrap}.primary{border:0;border-radius:11px;background:var(--ink);color:var(--bg);padding:14px 19px;font-weight:850;letter-spacing:.035em;cursor:pointer}.primary:hover{transform:translateY(-1px)}.primary:disabled{opacity:.45;cursor:not-allowed;transform:none}
     .link{font-weight:750;text-underline-offset:4px}.error{color:var(--bad);font-weight:700}.reveal{margin-top:18px;padding:25px 28px;background:var(--surface-2);border:1px solid var(--line);border-radius:18px}
     .impact-grid{display:grid;grid-template-columns:1.2fr auto 1.2fr;gap:18px;align-items:center;margin-top:14px}.impact-box{background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:17px}.impact-box strong{display:block;font-size:23px;margin-top:6px}.impact-arrow{text-align:center;color:var(--accent);font-size:25px;font-weight:900}.constants{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
-    #run-view{display:none}.run-head{text-align:center;margin:2px auto 20px;max-width:760px}.run-head p{margin:8px 0;color:var(--muted)}.signal{font-weight:800;color:var(--ink)!important}
+    #run-view{display:none}.run-nav{display:flex;justify-content:flex-start;margin-bottom:4px}.text-button{border:0;background:transparent;color:var(--accent);padding:5px 0;font-weight:850;cursor:pointer;text-underline-offset:4px}.text-button:hover{text-decoration:underline}.run-head{text-align:center;margin:2px auto 20px;max-width:760px}.run-head p{margin:8px 0;color:var(--muted)}.signal{font-weight:800;color:var(--ink)!important}
     .decision{display:none;text-align:center;background:var(--bad-bg);border:1px solid color-mix(in srgb,var(--bad),transparent 55%);border-radius:17px;padding:17px;margin-bottom:18px}.decision.show{display:block}.decision strong{display:block;color:var(--bad);font-size:28px;letter-spacing:-.035em}.decision span{color:var(--muted)}
     .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.cards.three{grid-template-columns:repeat(3,minmax(0,1fr))}.card{background:var(--surface);border:1px solid var(--line);border-radius:19px;padding:20px;min-width:0}.card.regression{border:2px solid var(--bad);background:linear-gradient(180deg,var(--bad-bg),var(--surface) 58%);box-shadow:0 12px 38px color-mix(in srgb,var(--bad),transparent 86%)}
     .card-top{display:flex;justify-content:space-between;gap:10px;align-items:start}.card-label{font-size:11px;font-weight:900;letter-spacing:.13em;color:var(--muted)}.status{font-size:11px;font-weight:900;border-radius:99px;padding:5px 8px;background:var(--surface-2)}.status.pass{color:var(--good);background:var(--accent-2)}.status.fail{color:var(--bad);background:var(--bad-bg)}
@@ -37,7 +37,7 @@
     .proof{margin-top:15px;padding-top:14px;border-top:1px solid var(--line);display:grid;gap:8px}.proof-row{display:flex;justify-content:space-between;gap:12px;font-size:13px}.pass-text{color:var(--good);font-weight:850}.fail-text{color:var(--bad);font-weight:850}.values{display:flex;gap:20px;background:var(--bad-bg);border-radius:10px;padding:10px 12px;margin-top:3px}.values strong{font-size:22px;display:block}.money{margin-top:14px;color:var(--bad);font-size:clamp(21px,3vw,29px);font-weight:950;line-height:1;letter-spacing:-.04em}
     .optional{display:none;margin:17px 0 0;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px}.optional.show{display:flex;align-items:center;justify-content:space-between;gap:18px}.optional p{margin:4px 0 0;color:var(--muted);font-size:13px}.verified{color:var(--good);font-weight:850}
     details{margin-top:15px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 17px;color:var(--muted)}summary{cursor:pointer;font-weight:800;color:var(--ink)}.evidence-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px;font-size:12px}.evidence-item{overflow-wrap:anywhere}.evidence-item strong{display:block;color:var(--ink);margin-bottom:3px}.full-steps{margin:7px 0 0;padding-left:18px}.disclosure{grid-column:1/-1;border-top:1px solid var(--line);padding-top:12px}
-    body.running .hero{padding:19px 24px}body.running #candidate-view{display:none}body.running #run-view{display:block}
+    body.running .hero{padding:19px 24px}body.running #candidate-view{display:none}body.running #run-view{display:block}body.running.viewing-pr .hero{padding:34px 38px}body.running.viewing-pr #candidate-view{display:block}body.running.viewing-pr #run-view{display:none}
     @media(max-width:760px){.shell{width:min(100% - 24px,1160px);padding-top:14px}.hero{padding:23px 20px}.upgrade{grid-template-columns:1fr}.impact-grid{grid-template-columns:1fr}.impact-arrow{transform:rotate(90deg)}.cards,.cards.three{grid-template-columns:1fr}.evidence-grid{grid-template-columns:1fr}.disclosure{grid-column:auto}.optional.show{align-items:flex-start;flex-direction:column}}
     @media(max-width:420px){h1{font-size:34px}.versions{font-size:27px}.hero{border-radius:18px}.shell{width:calc(100% - 16px)}header{margin-bottom:13px}.run-head h2{font-size:23px}.decision strong{font-size:23px}.card{padding:17px}}
   </style>
@@ -48,6 +48,7 @@
     <main class="hero">
       <section id="candidate-view" aria-live="polite"><div class="eyebrow">Loading upgrade candidate…</div></section>
       <section id="run-view" aria-live="polite">
+        <div class="run-nav"><button class="text-button" id="view-pr" type="button">← View PR details</button></div>
         <div class="run-head"><div class="eyebrow" id="run-pr"></div><h2 id="run-title">Two isolated futures, one decision</h2><p id="run-explanation"></p><p class="signal">KubeRehearse rehearses the platform, not just the code.</p></div>
         <div class="decision" id="decision"></div>
         <div class="cards" id="cards"></div>
@@ -85,23 +86,39 @@
       return payload;
     }
 
+    function showCandidate() {
+      renderCandidate();
+      document.body.classList.add('viewing-pr');
+      window.scrollTo({top:0});
+    }
+
+    function showRehearsal() {
+      document.body.classList.remove('viewing-pr');
+      renderDemo();
+      window.scrollTo({top:0});
+    }
+
+    byId('view-pr').addEventListener('click', showCandidate);
+
     function renderCandidate() {
       const state = candidateState || {};
-      const c = state.candidate;
+      const c = state.candidate || demoState?.candidate;
       if (!c) {
         byId('candidate-view').innerHTML = `<div class="eyebrow">Dependency upgrade</div><h1>No eligible upgrade PR found</h1><p class="muted">${esc(state.error || 'No open, validated dependency PR is currently available.')}</p>`;
         return;
       }
       const pr = c.pr, dep = c.dependency, impact = c.impact;
       const supported = (state.status === 'ready' || state.status === 'cached') && impact;
+      const hasRun = demoState && demoState.state !== 'idle';
       const constants = (c.constants || []).map(item => `<span class="pill">${esc(item)}</span>`).join('');
       byId('candidate-view').innerHTML = `
         <div class="prline"><span class="eyebrow">Dependency upgrade</span><span class="pill">${esc(pr.author)} · PR #${esc(pr.number)}</span></div>
         <h1>${esc(pr.title)}</h1>
         <div class="upgrade"><div><div class="source">${esc(dep.source || dep.name)}</div><div class="muted">1 dependency · 1 file changed</div></div><div class="versions">${esc(dep.fromVersion)} <span class="arrow">→</span> ${esc(dep.toVersion)}</div></div>
-        <div class="actions"><button class="primary" id="rehearse" ${supported ? '' : 'disabled'}>REHEARSE IN KUBERNETES</button><a class="link" href="${esc(pr.url)}" target="_blank" rel="noreferrer">Open PR ↗</a><span class="error" id="start-error">${supported ? '' : esc(state.error || 'No rehearsal profile is available for this dependency transition.')}</span></div>
+        <div class="actions">${hasRun ? '<button class="primary" id="return-rehearsal">RETURN TO REHEARSAL</button>' : `<button class="primary" id="rehearse" ${supported ? '' : 'disabled'}>REHEARSE IN KUBERNETES</button>`}<a class="link" href="${esc(pr.url)}" target="_blank" rel="noreferrer">Open PR ↗</a><span class="error" id="start-error">${supported || hasRun ? '' : esc(state.error || 'No rehearsal profile is available for this dependency transition.')}</span></div>
         ${impact ? `<div class="reveal"><div class="eyebrow">What this small PR brings with it</div><div class="impact-grid"><div class="impact-box"><span class="muted">Helm dependency</span><strong>${esc(dep.fromVersion)} → ${esc(dep.toVersion)}</strong></div><div class="impact-arrow">→</div><div class="impact-box"><span class="muted">${esc(impact.component)}</span><strong>${esc(impact.fromVersion)} → ${esc(impact.toVersion)}</strong><div class="error">${esc(impact.severity)}</div></div></div><div class="constants">${constants}</div></div>` : ''}`;
-      if (supported) byId('rehearse').addEventListener('click', startDemo);
+      if (hasRun) byId('return-rehearsal').addEventListener('click', showRehearsal);
+      else if (supported) byId('rehearse').addEventListener('click', startDemo);
     }
 
     async function startDemo() {
@@ -109,7 +126,7 @@
       const c = candidateState.candidate;
       try {
         demoState = await request('/api/demo/start', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prNumber:c.pr.number,headSha:c.pr.headSha})});
-        document.body.classList.add('running'); renderDemo(); scheduleDemo();
+        document.body.classList.add('running'); document.body.classList.remove('viewing-pr'); renderDemo(); scheduleDemo();
       } catch (error) { button.disabled = false; button.textContent = 'REHEARSE IN KUBERNETES'; byId('start-error').textContent = error.message; }
     }
 
