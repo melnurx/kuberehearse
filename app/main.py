@@ -105,6 +105,8 @@ async def landing_page() -> str:
       a:hover {{ border-color: #68d7ff; transform: translateY(-1px); }}
       .prometheus {{ margin-top: 1.4rem; padding: 1rem; border-radius: .8rem; background: #0c1b2e; color: #9eb3cb; }}
       .prometheus strong {{ color: #f6f8fb; }}
+      .fixture {{ margin-top: 1rem; color: #9eb3cb; font-size: .86rem; line-height: 1.5; }}
+      .fixture strong {{ color: #c8efff; }}
     </style>
   </head>
   <body>
@@ -122,13 +124,14 @@ async def landing_page() -> str:
         <a href="/readyz">Readiness</a>
         <a href="/api/info">App info</a>
         <a href="/metrics">Valid metrics</a>
-        <a href="/legacy-metrics">Legacy fixture</a>
+        <a href="/legacy-metrics">Legacy exporter fixture</a>
         <a href="/api/prometheus/status">Prometheus status</a>
         <a href="/docs">API docs</a>
       </nav>
       <div class="prometheus" id="prometheus-status">
         <strong>Prometheus:</strong> checking scrape target…
       </div>
+      <p class="fixture"><strong>Demo fixture:</strong> this endpoint reproduces the wire behaviour of a legacy third-party exporter that omits the metrics Content-Type. It exercises the documented Prometheus 3 compatibility boundary.</p>
     </main>
     <script>
       fetch('/api/prometheus/status')
@@ -218,10 +221,10 @@ async def metrics() -> Response:
 
 @app.get("/legacy-metrics")
 async def legacy_metrics() -> Response:
-    """Emulate a legacy exporter by intentionally omitting Content-Type.
+    """Reproduce a legacy third-party exporter's wire behaviour.
 
-    This deliberate compatibility fixture will be used to rehearse stricter
-    Prometheus behaviour later. It must never be used as a Kubernetes probe.
+    This explicit demo fixture omits Content-Type to exercise the documented
+    Prometheus 3 compatibility boundary. It is never a Kubernetes probe.
     """
 
     # With media_type left as None, Starlette sends no Content-Type header.

@@ -23,7 +23,7 @@ class AppTests(unittest.TestCase):
     @patch("app.main._prometheus_json")
     def test_prometheus_status_summarizes_target(self, request_json) -> None:
         request_json.side_effect = [
-            {"status": "success", "data": {"version": "3.14.0"}},
+            {"status": "success", "data": {"version": "3.0.0"}},
             {
                 "status": "success",
                 "data": {"result": [{"value": [1234, "0"]}]},
@@ -33,7 +33,7 @@ class AppTests(unittest.TestCase):
         status = prometheus_status()
 
         self.assertTrue(status["available"])
-        self.assertEqual(status["version"], "3.14.0")
+        self.assertEqual(status["version"], "3.0.0")
         self.assertFalse(status["targetUp"])
 
 

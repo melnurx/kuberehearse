@@ -151,7 +151,7 @@ class FleetTests(unittest.TestCase):
             self.assertTrue(all(job["expectationMet"] for job in result["jobs"]))
             self.assertEqual(
                 {tuple(job["baseline"].values()) for job in result["jobs"]},
-                {("2.55.1", "/legacy-metrics")},
+                {("2.55.1", "/legacy-metrics", "")},
             )
             self.assertFalse(result["insight"]["metricsScrape"])
             self.assertEqual(result["insight"]["observed"], "0")
@@ -173,9 +173,13 @@ class FleetTests(unittest.TestCase):
             self.assertIn("/api/demo/jobs/{job_id}", paths)
             self.assertIn("/api/demo/jobs/{job_id}/report", paths)
             html = CONTROL_ROOM_HTML.read_text(encoding="utf-8")
-            self.assertIn("Launch 3 Daytona universes", html)
-            self.assertIn("Deterministic finding", html)
-            self.assertIn("The deployment succeeded", html)
+            self.assertIn("REHEARSE BEFORE STAGING", html)
+            self.assertIn("Your pipeline proves the upgrade installs", html)
+            self.assertIn("DO NOT PROMOTE AS-IS", html)
+            self.assertIn("THE MOMENT THAT MATTERS", html)
+            self.assertIn("Demo fixture:", html)
+            self.assertNotIn('id="passed"', html)
+            self.assertNotIn('id="failed"', html)
 
 
 if __name__ == "__main__":

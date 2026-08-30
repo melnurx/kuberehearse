@@ -1,0 +1,216 @@
+- main [ref=e2]:
+  - generic [ref=e3]:
+    - generic [ref=e4]:
+      - generic [ref=e5]: Daytona HackSprint · London 2026
+      - heading "KubeRehearse" [level=1] [ref=e6]
+    - button "REHEARSE AGAIN" [ref=e7] [cursor=pointer]
+  - region "Selected platform dependency upgrade" [ref=e8]:
+    - generic [ref=e9]:
+      - generic [ref=e10]: Platform dependency upgrade
+      - heading "Prometheus runtime" [level=2] [ref=e11]
+      - generic [ref=e12]: 2.55.1 → 3.0.0
+      - paragraph [ref=e13]:
+        - text: This exercises the Prometheus 3 runtime boundary introduced by
+        - code [ref=e14]: prometheus-community/prometheus
+        - text: chart 26.0.0. Stage 1 tests the runtime in KubeRehearse's own chart; it does not install the upstream chart.
+      - generic [ref=e15]:
+        - generic [ref=e16]: Application · unchanged
+        - generic [ref=e17]: Legacy exporter contract · unchanged
+        - generic [ref=e18]: One selected candidate
+      - paragraph [ref=e19]:
+        - strong [ref=e20]: "Demo fixture:"
+        - text: this workload reproduces the wire behaviour of a legacy third-party exporter without a metrics Content-Type, exercising the documented Prometheus 3 compatibility boundary.
+    - blockquote [ref=e22]:
+      - text: Your pipeline proves the upgrade installs.
+      - strong [ref=e23]: KubeRehearse proves the system still behaves.
+  - region "Product verdict" [ref=e24]:
+    - generic [ref=e25]:
+      - text: PRODUCT VERDICT
+      - strong [ref=e26]: DO NOT PROMOTE AS-IS
+      - text: Regression detected · verified remediation available
+    - generic [ref=e27]:
+      - generic [ref=e28]: Daytona sandboxes
+      - generic [ref=e29]: "3"
+    - generic [ref=e30]:
+      - generic [ref=e31]: Running
+      - generic [ref=e32]: "0"
+    - generic [ref=e33]:
+      - generic [ref=e34]: Completed
+      - generic [ref=e35]: "3"
+  - paragraph [ref=e36]:
+    - strong [ref=e37]: Forked one known-good baseline
+    - text: into three isolated Daytona sandboxes, each with its own Kubernetes cluster.
+  - generic [ref=e38]:
+    - article [ref=e39]:
+      - generic [ref=e40]:
+        - generic [ref=e41]:
+          - generic [ref=e42]: BASELINE
+          - heading "Known-good behaviour" [level=3] [ref=e43]
+          - generic [ref=e44]: Daytona · kuberehearse-control · c2f9c552
+        - generic [ref=e45]: ✓ PASS
+      - generic [ref=e46]:
+        - generic [ref=e47]:
+          - generic [ref=e48]: Known-good baseline
+          - strong [ref=e49]: Prometheus 2.55.1
+          - code [ref=e50]: /legacy-metrics
+        - generic [ref=e51]: →
+        - generic [ref=e52]:
+          - generic [ref=e53]: Candidate future
+          - strong [ref=e54]: Prometheus 2.55.1
+          - code [ref=e55]: /legacy-metrics
+      - paragraph [ref=e56]: Prometheus 2.55.1 keeps scraping the legacy endpoint.
+      - generic [ref=e57]: Universe verified
+      - generic [ref=e60]:
+        - generic [ref=e61]:
+          - generic [ref=e62]: ✓
+          - generic [ref=e63]: Provision sandbox
+        - generic [ref=e64]:
+          - generic [ref=e65]: ✓
+          - generic [ref=e66]: Start Kubernetes
+        - generic [ref=e67]:
+          - generic [ref=e68]: ✓
+          - generic [ref=e69]: Install baseline
+        - generic [ref=e70]:
+          - generic [ref=e71]: ✓
+          - generic [ref=e72]: Verify baseline
+        - generic [ref=e73]:
+          - generic [ref=e74]: ✓
+          - generic [ref=e75]: Apply upgrade
+        - generic [ref=e76]:
+          - generic [ref=e77]: ✓
+          - generic [ref=e78]: Verify behaviour
+        - generic [ref=e79]:
+          - generic [ref=e80]: ✓
+          - generic [ref=e81]: Preserve evidence
+      - generic [ref=e82]:
+        - generic [ref=e83]:
+          - generic [ref=e84]: Prometheus ready
+          - generic [ref=e85]: PASS
+        - generic [ref=e86]:
+          - generic [ref=e87]: Behavioural check
+          - generic [ref=e88]: PASS
+      - generic [ref=e89]:
+        - generic [ref=e90]: 32.1s elapsed
+        - link "Open evidence ↗" [ref=e91] [cursor=pointer]:
+          - /url: /api/demo/jobs/control/report
+    - article [ref=e92]:
+      - generic [ref=e93]:
+        - generic [ref=e94]:
+          - generic [ref=e95]: UPGRADE AS-IS
+          - heading "Unchanged exporter contract" [level=3] [ref=e96]
+          - generic [ref=e97]: Daytona · kuberehearse-proposed · 506f92ca
+        - generic [ref=e98]: × REGRESSION
+      - generic [ref=e99]:
+        - generic [ref=e100]:
+          - generic [ref=e101]: Known-good baseline
+          - strong [ref=e102]: Prometheus 2.55.1
+          - code [ref=e103]: /legacy-metrics
+        - generic [ref=e104]: →
+        - generic [ref=e105]:
+          - generic [ref=e106]: Candidate future
+          - strong [ref=e107]: Prometheus 3.0.0
+          - code [ref=e108]: /legacy-metrics
+      - paragraph [ref=e109]: Upgrade the Prometheus runtime while preserving the legacy scrape.
+      - generic [ref=e110]: Behavioural regression detected
+      - generic [ref=e113]:
+        - generic [ref=e114]:
+          - generic [ref=e115]: ✓
+          - generic [ref=e116]: Provision sandbox
+        - generic [ref=e117]:
+          - generic [ref=e118]: ✓
+          - generic [ref=e119]: Start Kubernetes
+        - generic [ref=e120]:
+          - generic [ref=e121]: ✓
+          - generic [ref=e122]: Install baseline
+        - generic [ref=e123]:
+          - generic [ref=e124]: ✓
+          - generic [ref=e125]: Verify baseline
+        - generic [ref=e126]:
+          - generic [ref=e127]: ✓
+          - generic [ref=e128]: Apply upgrade
+        - generic [ref=e129]:
+          - generic [ref=e130]: ×
+          - generic [ref=e131]: Verify behaviour
+        - generic [ref=e132]:
+          - generic [ref=e133]: ✓
+          - generic [ref=e134]: Preserve evidence
+      - generic [ref=e135]:
+        - heading "THE MOMENT THAT MATTERS" [level=4] [ref=e136]
+        - generic [ref=e137]:
+          - generic [ref=e138]: Upgrade deployment
+          - generic [ref=e139]: PASS
+        - generic [ref=e140]:
+          - generic [ref=e141]: Kubernetes ready
+          - generic [ref=e142]: PASS
+        - generic [ref=e143]:
+          - generic [ref=e144]: Prometheus ready
+          - generic [ref=e145]: PASS
+        - generic [ref=e146]:
+          - generic [ref=e147]: Behavioural check
+          - generic [ref=e148]: FAIL
+        - generic [ref=e149]:
+          - text: Behavioural invariant
+          - code [ref=e150]: "up{job=\"kuberehearse-demo\"}"
+          - generic [ref=e151]:
+            - generic [ref=e152]: "Expected: 1"
+            - generic [ref=e153]: "Observed: 0"
+      - generic [ref=e154]:
+        - generic [ref=e155]: 67.0s elapsed
+        - link "Open evidence ↗" [ref=e156] [cursor=pointer]:
+          - /url: /api/demo/jobs/proposed/report
+    - article [ref=e157]:
+      - generic [ref=e158]:
+        - generic [ref=e159]:
+          - generic [ref=e160]: UPGRADE + FIX
+          - heading "Compatibility setting" [level=3] [ref=e161]
+          - generic [ref=e162]: Daytona · kuberehearse-remediated · 64cab8be
+        - generic [ref=e163]: ✓ PASS
+      - generic [ref=e164]:
+        - generic [ref=e165]:
+          - generic [ref=e166]: Known-good baseline
+          - strong [ref=e167]: Prometheus 2.55.1
+          - code [ref=e168]: /legacy-metrics
+        - generic [ref=e169]: →
+        - generic [ref=e170]:
+          - generic [ref=e171]: Candidate future
+          - strong [ref=e172]: Prometheus 3.0.0
+          - code [ref=e173]: /legacy-metrics
+          - generic [ref=e174]: "fallback: PrometheusText0.0.4"
+      - paragraph [ref=e175]: Keep the exporter unchanged and set an explicit fallback protocol.
+      - generic [ref=e176]: Universe verified
+      - generic [ref=e179]:
+        - generic [ref=e180]:
+          - generic [ref=e181]: ✓
+          - generic [ref=e182]: Provision sandbox
+        - generic [ref=e183]:
+          - generic [ref=e184]: ✓
+          - generic [ref=e185]: Start Kubernetes
+        - generic [ref=e186]:
+          - generic [ref=e187]: ✓
+          - generic [ref=e188]: Install baseline
+        - generic [ref=e189]:
+          - generic [ref=e190]: ✓
+          - generic [ref=e191]: Verify baseline
+        - generic [ref=e192]:
+          - generic [ref=e193]: ✓
+          - generic [ref=e194]: Apply upgrade
+        - generic [ref=e195]:
+          - generic [ref=e196]: ✓
+          - generic [ref=e197]: Verify behaviour
+        - generic [ref=e198]:
+          - generic [ref=e199]: ✓
+          - generic [ref=e200]: Preserve evidence
+      - generic [ref=e201]:
+        - generic [ref=e202]:
+          - generic [ref=e203]: Prometheus ready
+          - generic [ref=e204]: PASS
+        - generic [ref=e205]:
+          - generic [ref=e206]: Behavioural check
+          - generic [ref=e207]: PASS
+      - generic [ref=e208]:
+        - generic [ref=e209]: 51.3s elapsed
+        - link "Open evidence ↗" [ref=e210] [cursor=pointer]:
+          - /url: /api/demo/jobs/remediated/report
+  - generic [ref=e211]:
+    - strong [ref=e213]: Every pipeline light can stay green while system behaviour is broken.
+    - generic [ref=e214]: Run 20260830T133341.921730Z

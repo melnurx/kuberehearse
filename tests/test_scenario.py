@@ -39,6 +39,10 @@ class ScenarioTests(unittest.TestCase):
             ("prometheus.image.tag", "v2.55.1"),
             scenario.baseline.helm_values,
         )
+        self.assertIn(
+            ("prometheus.image.tag", "v3.0.0"),
+            scenario.upgrade.helm_values,
+        )
         target = next(check for check in scenario.checks if check.name == "legacy-target-up")
         self.assertEqual(target.service, "kuberehearse-demo-prometheus")
         self.assertEqual(target.port, 9090)
@@ -56,7 +60,11 @@ class ScenarioTests(unittest.TestCase):
             remediated.baseline.helm_values,
         )
         self.assertIn(
-            ("prometheus.scrapePath", "/metrics"),
+            ("prometheus.scrapePath", "/legacy-metrics"),
+            remediated.upgrade.helm_values,
+        )
+        self.assertIn(
+            ("prometheus.fallbackScrapeProtocol", "PrometheusText0.0.4"),
             remediated.upgrade.helm_values,
         )
 

@@ -28,8 +28,9 @@ spec:
     imageTag: "0.2.0"
     appVersion: "0.2.0"
     helmValues:
-      prometheus.image.tag: v3.14.0
-      prometheus.scrapePath: /metrics
+      prometheus.image.tag: v3.0.0
+      prometheus.scrapePath: /legacy-metrics
+      prometheus.fallbackScrapeProtocol: PrometheusText0.0.4
   checks:
     - name: prometheus-ready
       service: kuberehearse-demo-prometheus
@@ -38,7 +39,7 @@ spec:
       contains:
         - Prometheus Server is Ready
       eventuallySeconds: 20
-    - name: standards-compliant-target-up
+    - name: fallback-protocol-target-up
       service: kuberehearse-demo-prometheus
       port: 9090
       path: /api/v1/query?query=up%7Bjob%3D%22kuberehearse-demo%22%7D

@@ -51,8 +51,8 @@ class UniverseSpec:
 UNIVERSES = (
     UniverseSpec(
         id="control",
-        label="CURRENT",
-        title="Known-good control",
+        label="BASELINE",
+        title="Known-good behaviour",
         sandbox="kuberehearse-control",
         scenario="scenarios/prometheus-control.yaml",
         expected_result="PASS",
@@ -60,8 +60,8 @@ UNIVERSES = (
     ),
     UniverseSpec(
         id="proposed",
-        label="PROPOSED",
-        title="Unchanged configuration",
+        label="UPGRADE AS-IS",
+        title="Unchanged exporter contract",
         sandbox="kuberehearse-proposed",
         scenario="scenarios/prometheus-2-to-3.yaml",
         expected_result="FAIL",
@@ -69,12 +69,12 @@ UNIVERSES = (
     ),
     UniverseSpec(
         id="remediated",
-        label="REMEDIATED",
-        title="Upgrade plus remediation",
+        label="UPGRADE + FIX",
+        title="Compatibility setting",
         sandbox="kuberehearse-remediated",
         scenario="scenarios/prometheus-2-to-3-fixed.yaml",
         expected_result="PASS",
-        intent="Upgrade the runtime and switch to standards-compliant metrics.",
+        intent="Keep the exporter unchanged and set an explicit fallback protocol.",
     ),
 )
 
@@ -93,6 +93,7 @@ def _version_summary(scenario: Scenario, phase: str) -> dict[str, str]:
     return {
         "prometheus": values.get("prometheus.image.tag", "unknown").removeprefix("v"),
         "scrapePath": values.get("prometheus.scrapePath", "unknown"),
+        "fallbackProtocol": values.get("prometheus.fallbackScrapeProtocol", ""),
     }
 
 

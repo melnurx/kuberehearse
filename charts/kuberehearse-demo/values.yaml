@@ -43,9 +43,10 @@ prometheus:
   enabled: true
   image:
     repository: prom/prometheus
-    tag: v3.14.0
+    tag: v3.0.0
     pullPolicy: IfNotPresent
   scrapePath: /metrics
+  fallbackScrapeProtocol: ""
   scrapeInterval: 5s
   service:
     port: 9090

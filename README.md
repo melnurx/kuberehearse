@@ -2,7 +2,7 @@
 
 KubeRehearse is a deterministic Kubernetes upgrade-rehearsal demo for the Daytona HackSprint London 2026. It deploys a small FastAPI service and Prometheus, upgrades components in k3d, probes both the workload and monitoring plane, and retains command-level evidence for every verdict.
 
-> **Renovate tells you an update exists. KubeRehearse tells you whether it actually works.**
+> **Your pipeline proves the upgrade installs. KubeRehearse proves the system still behaves.**
 
 KubeRehearse does not predict the future from configuration. It executes three candidate futures safely in separate Daytona sandboxes, verifies each with deterministic checks, and presents the comparison in a live control room.
 
@@ -21,9 +21,9 @@ The demo defaults to 3 GiB per sandbox so all three fit within Daytona's 10 GiB 
 
 | Universe | Sandbox | Baseline | Candidate future | Expected |
 |---|---|---|---|---|
-| Current | `kuberehearse-control` | Prometheus 2.55.1 + `/legacy-metrics` | Known-good state retained | PASS |
-| Proposed | `kuberehearse-proposed` | Prometheus 2.55.1 + `/legacy-metrics` | Prometheus 3.14.0 + unchanged legacy scrape | FAIL |
-| Remediated | `kuberehearse-remediated` | Prometheus 2.55.1 + `/legacy-metrics` | Prometheus 3.14.0 + `/metrics` | PASS |
+| Baseline | `kuberehearse-control` | Prometheus 2.55.1 + `/legacy-metrics` | Known-good state retained | PASS |
+| Upgrade as-is | `kuberehearse-proposed` | Prometheus 2.55.1 + `/legacy-metrics` | Prometheus 3.0.0 + unchanged legacy scrape | Expected regression |
+| Upgrade + fix | `kuberehearse-remediated` | Prometheus 2.55.1 + `/legacy-metrics` | Prometheus 3.0.0 + `PrometheusText0.0.4` fallback | PASS |
 
 The cards are driven by real Daytona lifecycle events and runner stages. Final verdicts come only from each downloaded `report.json`; the dashboard does not infer or hardcode them. Fleet state and per-universe evidence are retained under `.rehearsals/fleet/<run-id>/`.
 
@@ -151,19 +151,19 @@ curl --fail http://localhost:8080/healthz
 
 `/metrics` is the normal endpoint. It uses `prometheus-client`, returns the Prometheus content type (`text/plain; version=0.0.4; charset=utf-8`), and includes the custom request counter and application info alongside the default Python/process metrics.
 
-`/legacy-metrics` returns the same valid text-format body but intentionally sends **no `Content-Type` header at all**. Starlette still supplies ordinary HTTP metadata such as `Content-Length`; the missing content type reproduces a legacy-exporter behaviour for a later Prometheus 2-to-3 compatibility rehearsal. This is a fixture, not a bug, and it is never used by the Kubernetes probes.
+`/legacy-metrics` returns the same valid text-format body but sends **no `Content-Type` header at all**. It is an explicit demo fixture reproducing the wire behaviour of a legacy third-party exporter. The important result is that deployment and readiness remain green while the behavioural scrape contract fails; the fixture is never used by Kubernetes probes.
 
-The Helm chart includes a single-node Prometheus Deployment and a five-second static scrape. The ordinary chart defaults to Prometheus 3.14.0 and `/metrics`. Rehearsal scenarios override the image tag and scrape path per phase.
+The Helm chart includes a single-node Prometheus Deployment and a five-second static scrape. The ordinary chart defaults to Prometheus 3.0.0 and `/metrics`. Rehearsal scenarios override the runtime and scrape configuration per phase.
 
 ## Rehearse the Prometheus 2-to-3 breaking change
 
-The regression scenario pins Prometheus 2.55.1 and scrapes `/legacy-metrics`, then upgrades to 3.14.0 without changing that target. Prometheus 2 treats a missing content type as the text protocol; Prometheus 3 rejects it. The expected demo outcome is a failed upgrade check with `up=0`:
+The regression scenario pins Prometheus 2.55.1 and scrapes `/legacy-metrics`, then upgrades to 3.0.0 without changing that target. Prometheus 2 treats a missing content type as the text protocol; Prometheus 3 rejects it. The expected demo outcome is a failed upgrade check with `up=0`:
 
 ```bash
 make rehearse-prometheus
 ```
 
-The remediation scenario starts from the exact same Prometheus 2.55.1 + `/legacy-metrics` baseline, then performs the same runtime upgrade while switching to the compliant `/metrics` endpoint. It should pass with `up=1` before and after:
+The remediation scenario starts from the exact same Prometheus 2.55.1 + `/legacy-metrics` baseline, keeps that exporter contract unchanged, then performs the same runtime upgrade with `fallback_scrape_protocol: PrometheusText0.0.4`. It should pass with `up=1` before and after:
 
 ```bash
 make rehearse-prometheus-fixed

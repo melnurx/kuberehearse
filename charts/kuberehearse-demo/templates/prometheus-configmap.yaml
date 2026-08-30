@@ -14,6 +14,9 @@ data:
     scrape_configs:
       - job_name: {{ .Values.app.prometheusJob | quote }}
         metrics_path: {{ .Values.prometheus.scrapePath | quote }}
+        {{- with .Values.prometheus.fallbackScrapeProtocol }}
+        fallback_scrape_protocol: {{ . | quote }}
+        {{- end }}
         static_configs:
           - targets:
               - "{{ include "kuberehearse-demo.fullname" . }}:{{ .Values.service.port }}"

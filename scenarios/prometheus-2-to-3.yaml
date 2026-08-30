@@ -28,7 +28,7 @@ spec:
     imageTag: "0.2.0"
     appVersion: "0.2.0"
     helmValues:
-      prometheus.image.tag: v3.14.0
+      prometheus.image.tag: v3.0.0
       prometheus.scrapePath: /legacy-metrics
   checks:
     - name: prometheus-ready
