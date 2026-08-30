@@ -6,7 +6,7 @@ KubeRehearse is a deterministic Kubernetes upgrade-rehearsal demo for the Dayton
 
 KubeRehearse does not predict the future from configuration. It executes three candidate futures safely in separate Daytona sandboxes, verifies each with deterministic checks, and presents the comparison in a live control room.
 
-## Judge demo: three Daytona universes
+## Judge demo: real dependency PR, three Daytona futures
 
 Install the small host-side orchestration dependency set, then launch the demo from the repository root:
 
@@ -15,7 +15,19 @@ Install the small host-side orchestration dependency set, then launch the demo f
 make demo-daytona
 ```
 
-This opens <http://127.0.0.1:8765> and concurrently creates or reuses exactly three independent Linux/AMD64 Daytona sandboxes:
+This opens <http://127.0.0.1:8765> **before provisioning anything**. The opening screen discovers a real, open Renovate PR in `melnurx/kuberehearse` through GitHub's public read-only API. It enables **Rehearse before staging** only when fresh GitHub evidence proves all of the following:
+
+- the author is the Renovate bot;
+- the only changed file is `demo/renovate-prometheus/Chart.yaml`;
+- that Helm v3 file changes the `prometheus` dependency from exactly `25.30.0` to `26.0.0`;
+- the dependency still points at the Prometheus community chart repository; and
+- the selected head SHA has not changed when the button is clicked.
+
+No GitHub token, OAuth flow, write permission, webhook, or KubeRehearse GitHub App is involved. A public-API failure is shown explicitly. The process may retain the last metadata it genuinely fetched, but a fleet cannot start without fresh validation; it never fabricates a PR.
+
+The PR is the real upstream Helm dependency boundary. The current hackathon engine deliberately remains a lightweight deterministic fixture: it executes the exact Prometheus runtime compatibility boundary introduced by that chart transition, **2.55.1 → 3.0.0**, without claiming to install the upstream chart.
+
+After the judge clicks the validated PR, KubeRehearse concurrently creates or reuses exactly three independent Linux/AMD64 Daytona sandboxes:
 
 The demo defaults to 3 GiB per sandbox so all three fit within Daytona's 10 GiB starter-tier concurrency limit. Stop unrelated sandboxes first if the account is already at its active-resource limit.
 
@@ -23,9 +35,9 @@ The demo defaults to 3 GiB per sandbox so all three fit within Daytona's 10 GiB 
 |---|---|---|---|---|
 | Baseline | `kuberehearse-control` | Prometheus 2.55.1 + `/legacy-metrics` | Known-good state retained | PASS |
 | Upgrade as-is | `kuberehearse-proposed` | Prometheus 2.55.1 + `/legacy-metrics` | Prometheus 3.0.0 + unchanged legacy scrape | Expected regression |
-| Upgrade + fix | `kuberehearse-remediated` | Prometheus 2.55.1 + `/legacy-metrics` | Prometheus 3.0.0 + `PrometheusText0.0.4` fallback | PASS |
+| Candidate remediation | `kuberehearse-remediated` | Prometheus 2.55.1 + `/legacy-metrics` | Prometheus 3.0.0 + `PrometheusText0.0.4` fallback | PASS |
 
-The cards are driven by real Daytona lifecycle events and runner stages. Final verdicts come only from each downloaded `report.json`; the dashboard does not infer or hardcode them. Fleet state and per-universe evidence are retained under `.rehearsals/fleet/<run-id>/`.
+The cards are driven by real Daytona lifecycle events and runner stages. Final verdicts come only from each downloaded `report.json`; the dashboard does not infer or hardcode them from the PR. The selected PR number, base SHA, head SHA, branch, and dependency versions are attached to fleet state and retained with per-universe evidence under `.rehearsals/fleet/<run-id>/`.
 
 The intended failure is the product result: the Proposed Prometheus Deployment rolls out, its pod and server remain ready, but `up{job="kuberehearse-demo"}` becomes `0`. In other words, deployment success is not behavioural compatibility.
 
@@ -43,6 +55,22 @@ Useful demo variants:
 ```
 
 Daytona is structurally important here: each universe gets its own disposable sandbox, Docker daemon, k3d cluster, Kubernetes state, and evidence. The host Mac never exports its Apple Silicon image into these Ubuntu/AMD64 environments; every workload image is built inside its destination sandbox.
+
+## Renovate dependency fixture and hosted setup
+
+[`demo/renovate-prometheus/Chart.yaml`](demo/renovate-prometheus/Chart.yaml) is intentionally a tiny Helm v3 chart with one dependency. [`renovate.json`](renovate.json) enables only Renovate's native `helmv3` manager, disables every Helm dependency by default, and then permits only `prometheus` in that one file to move to exactly `26.0.0`. It disables automerge, the dependency dashboard, and dashboard approval, and requests immediate PR creation. No application templates are needed for dependency extraction.
+
+The repository config must be committed and pushed to `main` before enabling Mend Renovate, so the hosted service sees an existing config instead of starting an onboarding/configuration flow. Then:
+
+1. Open the official Mend Renovate GitHub App installation page and choose **Configure** or **Install**.
+2. Select the GitHub account that owns `melnurx/kuberehearse`.
+3. Choose **Only select repositories**, select only **melnurx/kuberehearse**, and confirm the installation.
+4. Open <https://developer.mend.io/> and sign in with the same GitHub identity.
+5. Select the installed `melnurx/kuberehearse` repository.
+6. Trigger its Renovate job on demand; do not wait for a schedule.
+7. Confirm Renovate opens one PR whose only diff is `prometheus` `25.30.0 → 26.0.0` in the demo `Chart.yaml`.
+
+Do not merge that PR before the judge demo: KubeRehearse discovers open candidates. If the hosted portal presents onboarding instead, stop and verify that `renovate.json` is already present on the repository's remote `main` branch.
 
 ## Prerequisites
 

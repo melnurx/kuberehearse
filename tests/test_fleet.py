@@ -133,7 +133,14 @@ class FleetTests(unittest.TestCase):
                 adapter_factory=FakeDaytonaAdapter,
             )
 
-            result = fleet.run_sync()
+            candidate = {
+                "prNumber": 42,
+                "headSha": "head-sha",
+                "oldChartVersion": "25.30.0",
+                "newChartVersion": "26.0.0",
+                "source": "github",
+            }
+            result = fleet.run_sync(candidate)
 
             self.assertEqual(FakeDaytonaAdapter.max_active, 3)
             self.assertEqual(result["summary"]["sandboxes"], 3)
@@ -155,7 +162,13 @@ class FleetTests(unittest.TestCase):
             )
             self.assertFalse(result["insight"]["metricsScrape"])
             self.assertEqual(result["insight"]["observed"], "0")
-            self.assertTrue((Path(directory) / result["runId"] / "fleet.json").is_file())
+            self.assertEqual(result["candidate"], candidate)
+            fleet_report = Path(directory) / result["runId"] / "fleet.json"
+            self.assertTrue(fleet_report.is_file())
+            self.assertEqual(
+                json.loads(fleet_report.read_text(encoding="utf-8"))["candidate"],
+                candidate,
+            )
 
     def test_control_room_exposes_required_routes(self) -> None:
         with TemporaryDirectory() as directory:
@@ -168,13 +181,16 @@ class FleetTests(unittest.TestCase):
             paths = {route.path for route in app.routes}
 
             self.assertIn("/", paths)
+            self.assertIn("/api/candidate", paths)
             self.assertIn("/api/demo/start", paths)
             self.assertIn("/api/demo", paths)
             self.assertIn("/api/demo/jobs/{job_id}", paths)
             self.assertIn("/api/demo/jobs/{job_id}/report", paths)
             html = CONTROL_ROOM_HTML.read_text(encoding="utf-8")
-            self.assertIn("REHEARSE UPGRADE", html)
-            self.assertIn("Your pipeline proves the upgrade installs", html)
+            self.assertIn("REHEARSE BEFORE STAGING", html)
+            self.assertIn("No validated Renovate PR yet", html)
+            self.assertIn("Small PR → large runtime consequence", html)
+            self.assertIn("Open PR ↗", html)
             self.assertIn("DO NOT PROMOTE AS-IS", html)
             self.assertIn("Green deploy. Blind monitoring.", html)
             self.assertIn("Three isolated futures, one decision", html)
@@ -190,6 +206,7 @@ class FleetTests(unittest.TestCase):
             self.assertNotIn("/legacy-metrics", html)
             self.assertNotIn('id="passed"', html)
             self.assertNotIn('id="failed"', html)
+            self.assertNotIn("PR #42", html)
 
 
 if __name__ == "__main__":

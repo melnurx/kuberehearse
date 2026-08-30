@@ -74,4 +74,4 @@ daytona-prometheus-fixed:
 	.venv/bin/python -m kuberehearse daytona scenarios/prometheus-2-to-3-fixed.yaml
 
 demo-daytona:
-	.venv/bin/python -m kuberehearse demo
+	.venv/bin/python -m kuberehearse demo --manual-start

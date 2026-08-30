@@ -1,0 +1,24 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "enabledManagers": ["helmv3"],
+  "automerge": false,
+  "dependencyDashboard": false,
+  "dependencyDashboardApproval": false,
+  "prCreation": "immediate",
+  "packageRules": [
+    {
+      "description": "Disable every Helm dependency by default",
+      "matchManagers": ["helmv3"],
+      "enabled": false
+    },
+    {
+      "description": "Open only the deterministic Prometheus 26.0.0 demo upgrade",
+      "matchManagers": ["helmv3"],
+      "matchFileNames": ["demo/renovate-prometheus/Chart.yaml"],
+      "matchPackageNames": ["prometheus"],
+      "allowedVersions": "26.0.0",
+      "rangeStrategy": "pin",
+      "enabled": true
+    }
+  ]
+}

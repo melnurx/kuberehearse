@@ -110,26 +110,40 @@
     .launch:hover { transform: translateY(-1px); }
     .launch:focus-visible, .theme-toggle:focus-visible, summary:focus-visible { outline: 3px solid color-mix(in srgb, var(--blue) 35%, transparent); outline-offset: 2px; }
     .launch:disabled { cursor: wait; opacity: .62; transform: none; }
-    .hero {
+    .candidate-gate {
       margin-top: 18px;
-      display: grid;
-      grid-template-columns: minmax(0, 1.18fr) minmax(300px, .82fr);
-      gap: 30px;
-      align-items: center;
       padding: clamp(20px, 3vw, 30px);
       border: 1px solid var(--line);
       border-radius: 18px;
       background: var(--surface);
       box-shadow: var(--hero-shadow);
     }
-    .hero h2 { margin: 7px 0 2px; font-size: clamp(1.8rem, 4.2vw, 3.55rem); line-height: 1; letter-spacing: -.055em; }
-    .hero h2 span { color: var(--blue); white-space: nowrap; }
-    .lede { margin: 10px 0 0; max-width: 670px; color: var(--muted); font-size: clamp(.95rem, 1.5vw, 1.08rem); line-height: 1.5; }
-    .positioning { margin: 0; padding-left: 26px; border-left: 3px solid var(--blue); font-size: clamp(1.12rem, 2.1vw, 1.65rem); line-height: 1.25; font-weight: 760; letter-spacing: -.025em; }
-    .positioning strong { display: block; margin-top: 4px; color: var(--blue); }
-    .facts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin-top: -7px; }
-    .fact { padding: 6px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-raised); color: var(--muted); font-size: .7rem; font-weight: 750; text-transform: uppercase; letter-spacing: .04em; }
-    .boundary { grid-column: 1 / -1; margin: -12px 0 0; color: var(--muted); font-size: .69rem; line-height: 1.4; }
+    .candidate-loading, .candidate-empty { color: var(--muted); text-align: center; padding: 42px 12px; }
+    .candidate-loading strong, .candidate-empty strong { display: block; margin-bottom: 5px; color: var(--text); font-size: 1.05rem; }
+    .candidate-error { margin-top: 10px; color: var(--red); font-size: .72rem; line-height: 1.4; }
+    .pr-layout { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(330px, .88fr); gap: 28px; align-items: center; }
+    .pr-meta { color: var(--blue); font-size: .68rem; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; }
+    .pr-package { margin-top: 9px; color: var(--muted); font-size: .82rem; font-weight: 750; }
+    .pr-version { margin: 5px 0 0; font-size: clamp(2.25rem, 5vw, 4.5rem); line-height: .95; letter-spacing: -.06em; font-weight: 900; }
+    .pr-version span { color: var(--blue); padding: 0 .12em; }
+    .pr-title { margin: 12px 0 0; color: var(--muted); font-size: .78rem; line-height: 1.4; }
+    .pr-links { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 11px; color: var(--muted); font-size: .7rem; }
+    .pr-link { color: var(--blue); text-decoration: none; font-weight: 850; }
+    .consequence { padding: 17px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface-raised); }
+    .consequence h2 { margin: 4px 0 11px; font-size: clamp(1.15rem, 2vw, 1.55rem); letter-spacing: -.025em; }
+    .consequence-flow { display: grid; grid-template-columns: 1fr auto 1fr; gap: 9px; align-items: center; }
+    .consequence-item { padding: 9px; border-radius: 9px; background: var(--surface); border: 1px solid var(--line); }
+    .consequence-item small { display: block; color: var(--muted); font-size: .58rem; letter-spacing: .07em; text-transform: uppercase; }
+    .consequence-item b { display: block; margin-top: 3px; font-size: .82rem; }
+    .consequence-item.runtime { border-color: color-mix(in srgb, var(--red) 35%, var(--line)); background: var(--surface-red); }
+    .consequence-item.runtime b { color: var(--red); }
+    .consequence-arrow { color: var(--blue); font-weight: 900; }
+    .unchanged { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 9px; }
+    .unchanged span { padding: 5px 7px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: .59rem; font-weight: 800; letter-spacing: .04em; }
+    .candidate-actions { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+    .integrity { max-width: 760px; color: var(--muted); font-size: .67rem; line-height: 1.45; }
+    .rehearsal-view.hidden { display: none; }
+    .run-context { margin: 12px 0 -4px; color: var(--blue); font-size: .72rem; font-weight: 850; text-align: center; }
     .decision {
       margin-top: 13px;
       display: flex;
@@ -222,9 +236,7 @@
     footer { margin-top: 15px; display: flex; justify-content: space-between; gap: 20px; color: var(--muted); font-size: .69rem; }
     footer strong { color: var(--text); }
     @media (max-width: 1050px) {
-      .hero { grid-template-columns: 1fr; }
-      .positioning { padding: 14px 0 0; border-left: 0; border-top: 2px solid var(--blue); }
-      .facts, .boundary { grid-column: auto; }
+      .pr-layout { grid-template-columns: 1fr; }
       .cards { grid-template-columns: 1fr; }
       .card h3 { min-height: auto; }
       .card.fail { transform: none; }
@@ -235,8 +247,11 @@
       .brandline { display: block; }
       .event { margin-top: 3px; }
       .actions { width: 100%; }
-      .launch { flex: 1; }
-      .hero { padding: 18px; gap: 18px; }
+      .candidate-gate { padding: 18px; }
+      .candidate-actions { align-items: stretch; flex-direction: column; }
+      .candidate-actions .launch { width: 100%; }
+      .consequence-flow { grid-template-columns: 1fr; }
+      .consequence-arrow { transform: rotate(90deg); justify-self: center; }
       .why-three { grid-template-columns: 1fr; }
       .decision-meta { text-align: left; }
       .progress { grid-template-columns: repeat(2, 1fr); }
@@ -249,46 +264,54 @@
       <div class="brandline"><h1>KubeRehearse</h1><span class="event">Daytona HackSprint · London 2026</span></div>
       <div class="actions">
         <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark theme" title="Switch to dark theme">☾</button>
-        <button class="launch" id="launch">REHEARSE UPGRADE</button>
       </div>
     </header>
 
-    <section class="hero" aria-label="Selected platform upgrade rehearsal">
-      <div>
-        <div class="eyebrow">Platform upgrade rehearsal</div>
-        <h2>Prometheus <span>2.55.1 → 3.0.0</span></h2>
-        <p class="lede">A routine-looking platform change can deploy cleanly and still break real behaviour.</p>
+    <section class="candidate-gate" id="candidate-gate" aria-label="Selected dependency pull request" aria-live="polite">
+      <div id="candidate-content" class="candidate-loading">
+        <strong>Checking GitHub…</strong>
+        Looking for a validated Renovate dependency PR.
       </div>
-      <p class="positioning">Your pipeline proves the upgrade installs.<strong>KubeRehearse proves the system still behaves.</strong></p>
-      <div class="facts"><span class="fact">Application · unchanged</span><span class="fact">Exporter · unchanged</span><span class="fact">3 isolated Kubernetes futures</span></div>
-      <p class="boundary"><strong>Kubernetes-native upgrade rehearsal in disposable Daytona environments.</strong> This exercises the Prometheus 2.55.1 → 3.0.0 runtime boundary introduced by prometheus-community/prometheus chart 26.0.0. Stage 1 uses KubeRehearse's own chart; it does not install the upstream chart.</p>
-    </section>
-
-    <section class="decision" id="decision" aria-label="Product decision">
-      <div><small>PRODUCT DECISION</small><strong>READY TO REHEARSE</strong><span>Compare the candidate with a known-good control before staging.</span></div>
-      <div class="decision-meta" id="decision-meta">3 Kubernetes futures ready</div>
-    </section>
-
-    <section class="futures" aria-labelledby="futures-title">
-      <h2 id="futures-title">Three isolated futures, one decision</h2>
-      <p>Control attributes the regression. Remediation verification proves a path forward.</p>
-      <div class="why-three">
-        <div class="future-reason"><b>1</b><div><strong>CONTROL</strong><span>Prove today’s state works</span></div></div>
-        <div class="future-reason"><b>2</b><div><strong>CANDIDATE</strong><span>See what changes if we apply the upgrade</span></div></div>
-        <div class="future-reason"><b>3</b><div><strong>REMEDIATION</strong><span>Verify a proposed path forward</span></div></div>
+      <div class="candidate-actions">
+        <p class="integrity" id="candidate-integrity">A rehearsal can start only after GitHub confirms the exact Helm dependency transition.</p>
+        <button class="launch" id="launch" type="button" disabled>CHECKING GITHUB…</button>
       </div>
-      <p class="daytona-line"><strong>Not just code in a sandbox —</strong> one known-good state is forked into three isolated Daytona sandboxes, each running its own Kubernetes cluster.</p>
     </section>
 
-    <section class="cards" id="cards" aria-live="polite"></section>
+    <div class="rehearsal-view hidden" id="rehearsal-view">
+      <p class="run-context" id="run-context"></p>
+      <section class="decision" id="decision" aria-label="Product decision">
+        <div><small>PRODUCT DECISION</small><strong>READY TO REHEARSE</strong><span>Compare the candidate with a known-good control before staging.</span></div>
+        <div class="decision-meta" id="decision-meta">3 Kubernetes futures ready</div>
+      </section>
 
-    <p class="honesty"><strong>Demo fixture:</strong> represents a legacy exporter without the expected metrics Content-Type, reproducing the documented Prometheus 3 compatibility boundary.</p>
+      <section class="futures" aria-labelledby="futures-title">
+        <h2 id="futures-title">Three isolated futures, one decision</h2>
+        <p>One known-good state forked into three isolated Daytona sandboxes, each running its own Kubernetes cluster.</p>
+        <div class="why-three">
+          <div class="future-reason"><b>1</b><div><strong>BASELINE</strong><span>What works now</span></div></div>
+          <div class="future-reason"><b>2</b><div><strong>UPGRADE AS-IS</strong><span>What happens if we apply this PR's runtime boundary unchanged</span></div></div>
+          <div class="future-reason"><b>3</b><div><strong>CANDIDATE REMEDIATION</strong><span>Does a proposed compatibility fix restore behaviour?</span></div></div>
+        </div>
+        <p class="daytona-line"><strong>KubeRehearse rehearses the platform, not just the code —</strong> each candidate runs a real Kubernetes cluster and Helm-managed platform state inside Daytona.</p>
+      </section>
+
+      <section class="cards" id="cards" aria-live="polite"></section>
+
+      <p class="honesty"><strong>Demo fixture:</strong> The real Renovate PR identifies the upstream chart transition. KubeRehearse executes the exact Prometheus 2.55.1 → 3.0.0 behavioural boundary in its lightweight Kubernetes rehearsal fixture; it does not install the upstream chart. The candidate remediation is a known compatibility mitigation, not an automatically generated fix.</p>
+    </div>
     <footer><span><strong>Green deploy. Blind monitoring.</strong> KubeRehearse turns that contradiction into a promotion decision.</span><span id="run-id">Rehearsal not started</span></footer>
   </main>
   <script>
     const cards = document.getElementById('cards');
     const launch = document.getElementById('launch');
+    const candidateContent = document.getElementById('candidate-content');
+    const candidateIntegrity = document.getElementById('candidate-integrity');
+    const rehearsalView = document.getElementById('rehearsal-view');
+    const runContext = document.getElementById('run-context');
     const themeToggle = document.getElementById('theme-toggle');
+    let selectedCandidate = null;
+    let startError = '';
     const escapeHtml = function (value) {
       return String(value == null ? '' : value).replace(/[&<>'"]/g, function (character) {
         return {'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[character];
@@ -392,7 +415,9 @@
         ? 'Prometheus ' + escapeHtml(job.baseline.prometheus) + '<span class="arrow">→</span>' + escapeHtml(job.upgrade.prometheus)
         : 'Prometheus ' + escapeHtml(job.baseline.prometheus);
       const runtimeLabel = isCandidate ? 'Runtime change' : 'Current runtime';
-      const mitigation = job.id === 'remediated' ? '<div class="mitigation">✓ Compatibility fallback</div>' : '';
+      const mitigation = job.id === 'remediated'
+        ? '<div class="mitigation">Known compatibility mitigation' + (job.result === 'PASS' ? ' · verified in isolated future' : '') + '</div>'
+        : '';
       let behaviour = '';
       if (!proof && job.result === 'PASS') behaviour = '<div class="behaviour"><span>BEHAVIOUR</span><b>' + (job.id === 'remediated' ? 'SAFE · REMEDIATION VERIFIED' : 'SAFE') + '</b></div>';
       const report = job.reportPath
@@ -444,26 +469,91 @@
       meta.textContent = metadata;
     }
 
-    function render(data) {
+    function renderCandidate(discovery, data) {
+      const candidate = data.candidate || (discovery && discovery.candidate) || null;
+      const status = data.candidate ? 'selected' : (discovery ? discovery.status : 'unavailable');
+      selectedCandidate = candidate;
+      if (!candidate) {
+        const unavailable = status === 'unavailable';
+        candidateContent.className = 'candidate-empty';
+        candidateContent.innerHTML = '<strong>' + (unavailable ? 'GitHub is unavailable' : 'No validated Renovate PR yet') + '</strong>' +
+          (unavailable ? 'The public GitHub API could not be reached. No candidate has been invented.' : 'Install and trigger Renovate, then this screen will discover the real dependency PR.') +
+          ((discovery && discovery.error) || startError ? '<div class="candidate-error">' + escapeHtml(startError || discovery.error) + '</div>' : '');
+        candidateIntegrity.textContent = 'The rehearsal remains locked until GitHub confirms the exact prometheus 25.30.0 → 26.0.0 change.';
+        launch.disabled = true;
+        launch.textContent = 'WAITING FOR REAL PR';
+        return;
+      }
+      const cachedNotice = status === 'cached'
+        ? '<div class="candidate-error">Showing the last real GitHub result. Starting still requires a fresh validation. ' + escapeHtml(discovery.error || '') + '</div>'
+        : '';
+      const selectedNotice = data.candidate ? '<span>Selected for this fleet run</span>' : '';
+      candidateContent.className = '';
+      candidateContent.innerHTML = '<div class="pr-layout"><div><div class="eyebrow">Upgrade candidate</div>' +
+        '<div class="pr-meta">' + escapeHtml(candidate.authorLogin) + ' · PR #' + escapeHtml(candidate.prNumber) + '</div>' +
+        '<div class="pr-package">prometheus-community/prometheus</div>' +
+        '<div class="pr-version">' + escapeHtml(candidate.oldChartVersion) + '<span>→</span>' + escapeHtml(candidate.newChartVersion) + '</div>' +
+        '<p class="pr-title">' + escapeHtml(candidate.title) + '</p>' +
+        '<div class="pr-links"><span>1 Helm dependency changed</span>' + selectedNotice +
+        '<a class="pr-link" href="' + escapeHtml(candidate.htmlUrl) + '" target="_blank" rel="noreferrer">Open PR ↗</a></div>' +
+        '</div><div class="consequence"><div class="eyebrow">What this PR actually changes</div><h2>Small PR → large runtime consequence</h2>' +
+        '<div class="consequence-flow"><div class="consequence-item"><small>Helm dependency</small><b>25.30.0 → 26.0.0</b></div>' +
+        '<div class="consequence-arrow">→</div><div class="consequence-item runtime"><small>Prometheus runtime</small><b>2.55.1 → 3.0.0</b><small>Major runtime boundary</small></div></div>' +
+        '<div class="unchanged"><span>APPLICATION · UNCHANGED</span><span>EXPORTER · UNCHANGED</span></div></div></div>' + cachedNotice +
+        (startError ? '<div class="candidate-error">' + escapeHtml(startError) + '</div>' : '');
+      candidateIntegrity.textContent = 'GitHub evidence confirms one Helm dependency change. KubeRehearse revalidates this PR and head SHA before provisioning Daytona.';
+      launch.disabled = data.state === 'running' || Boolean(data.runId);
+      launch.textContent = data.state === 'running' ? 'REHEARSAL RUNNING…' : (data.runId ? 'REHEARSAL STARTED' : 'REHEARSE BEFORE STAGING');
+    }
+
+    function render(data, discovery) {
+      renderCandidate(discovery, data);
+      const rehearsalStarted = Boolean(data.runId || data.candidate);
+      rehearsalView.classList.toggle('hidden', !rehearsalStarted);
       cards.innerHTML = data.jobs.map(renderCard).join('');
       renderDecision(data);
-      launch.disabled = data.state === 'running';
-      launch.textContent = data.state === 'running' ? 'REHEARSAL RUNNING…' : 'REHEARSE UPGRADE';
+      const candidate = data.candidate || selectedCandidate;
+      runContext.textContent = candidate
+        ? 'Rehearsing PR #' + candidate.prNumber + ' · head ' + candidate.headSha.slice(0, 8)
+        : '';
       document.getElementById('run-id').textContent = data.runId ? 'Run ' + data.runId : 'Rehearsal not started';
     }
 
     async function refresh() {
       try {
-        const response = await fetch('/api/demo', {cache: 'no-store'});
-        render(await response.json());
+        const responses = await Promise.all([
+          fetch('/api/demo', {cache: 'no-store'}),
+          fetch('/api/candidate', {cache: 'no-store'})
+        ]);
+        if (!responses[0].ok) throw new Error('fleet state returned HTTP ' + responses[0].status);
+        const data = await responses[0].json();
+        const discovery = responses[1].ok
+          ? await responses[1].json()
+          : {status: 'unavailable', candidate: null, error: 'GitHub candidate endpoint returned HTTP ' + responses[1].status};
+        render(data, discovery);
       } catch (error) {
         document.getElementById('run-id').textContent = 'Control room disconnected: ' + error;
       }
     }
 
     launch.addEventListener('click', async function () {
+      if (!selectedCandidate) return;
       launch.disabled = true;
-      await fetch('/api/demo/start', {method: 'POST'});
+      launch.textContent = 'VALIDATING PR…';
+      startError = '';
+      try {
+        const response = await fetch('/api/demo/start', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({prNumber: selectedCandidate.prNumber, headSha: selectedCandidate.headSha})
+        });
+        if (!response.ok) {
+          const body = await response.json().catch(function () { return {}; });
+          throw new Error(body.detail || 'Rehearsal could not start (HTTP ' + response.status + ')');
+        }
+      } catch (error) {
+        startError = String(error.message || error);
+      }
       await refresh();
     });
     refresh();

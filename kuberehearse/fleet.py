@@ -61,7 +61,7 @@ UNIVERSES = (
     UniverseSpec(
         id="proposed",
         label="UPGRADE AS-IS",
-        title="What happens if we apply the candidate unchanged",
+        title="What happens if we apply this PR's runtime boundary unchanged",
         sandbox="kuberehearse-proposed",
         scenario="scenarios/prometheus-2-to-3.yaml",
         expected_result="FAIL",
@@ -202,6 +202,7 @@ class DemoFleet:
         self.state = "idle"
         self.started_at: str | None = None
         self.finished_at: str | None = None
+        self.candidate: dict[str, Any] | None = None
         self.jobs = self._new_jobs()
 
     def _new_jobs(self) -> dict[str, FleetJob]:
@@ -220,11 +221,11 @@ class DemoFleet:
         with self._lock:
             return self.state == "running"
 
-    def start(self) -> dict[str, Any]:
+    def start(self, candidate: dict[str, Any] | None = None) -> dict[str, Any]:
         with self._lock:
             if self.state == "running":
                 raise DemoAlreadyRunning("the Daytona fleet is already running")
-            self._reset_locked()
+            self._reset_locked(candidate)
             self._thread = threading.Thread(
                 target=self._run_fleet,
                 name="kuberehearse-demo-fleet",
@@ -233,11 +234,11 @@ class DemoFleet:
             self._thread.start()
             return self.snapshot()
 
-    def run_sync(self) -> dict[str, Any]:
+    def run_sync(self, candidate: dict[str, Any] | None = None) -> dict[str, Any]:
         with self._lock:
             if self.state == "running":
                 raise DemoAlreadyRunning("the Daytona fleet is already running")
-            self._reset_locked()
+            self._reset_locked(candidate)
         self._run_fleet()
         return self.snapshot()
 
@@ -248,12 +249,13 @@ class DemoFleet:
         thread.join(timeout)
         return not thread.is_alive()
 
-    def _reset_locked(self) -> None:
+    def _reset_locked(self, candidate: dict[str, Any] | None = None) -> None:
         started = _utc_now()
         self.run_id = started.strftime("%Y%m%dT%H%M%S.%fZ")
         self.state = "running"
         self.started_at = started.isoformat()
         self.finished_at = None
+        self.candidate = copy.deepcopy(candidate)
         self.jobs = self._new_jobs()
 
     def snapshot(self) -> dict[str, Any]:
@@ -274,6 +276,7 @@ class DemoFleet:
                 "state": self.state,
                 "startedAt": self.started_at,
                 "finishedAt": self.finished_at,
+                "candidate": copy.deepcopy(self.candidate),
                 "summary": summary,
                 "jobs": jobs,
                 "insight": self._failure_insight_locked(),
