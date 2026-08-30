@@ -44,6 +44,22 @@ class ScenarioTests(unittest.TestCase):
         self.assertEqual(target.port, 9090)
         self.assertEqual(target.eventually_seconds, 20)
 
+    def test_candidate_futures_share_the_same_known_good_baseline(self) -> None:
+        proposed = load_scenario(Path("scenarios/prometheus-2-to-3.yaml"))
+        remediated = load_scenario(Path("scenarios/prometheus-2-to-3-fixed.yaml"))
+        control = load_scenario(Path("scenarios/prometheus-control.yaml"))
+
+        self.assertEqual(proposed.baseline, remediated.baseline)
+        self.assertEqual(proposed.baseline, control.baseline)
+        self.assertIn(
+            ("prometheus.scrapePath", "/legacy-metrics"),
+            remediated.baseline.helm_values,
+        )
+        self.assertIn(
+            ("prometheus.scrapePath", "/metrics"),
+            remediated.upgrade.helm_values,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

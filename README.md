@@ -2,6 +2,48 @@
 
 KubeRehearse is a deterministic Kubernetes upgrade-rehearsal demo for the Daytona HackSprint London 2026. It deploys a small FastAPI service and Prometheus, upgrades components in k3d, probes both the workload and monitoring plane, and retains command-level evidence for every verdict.
 
+> **Renovate tells you an update exists. KubeRehearse tells you whether it actually works.**
+
+KubeRehearse does not predict the future from configuration. It executes three candidate futures safely in separate Daytona sandboxes, verifies each with deterministic checks, and presents the comparison in a live control room.
+
+## Judge demo: three Daytona universes
+
+Install the small host-side orchestration dependency set, then launch the demo from the repository root:
+
+```bash
+.venv/bin/python -m pip install -r requirements-orchestrator.txt
+make demo-daytona
+```
+
+This opens <http://127.0.0.1:8765> and concurrently creates or reuses exactly three independent Linux/AMD64 Daytona sandboxes:
+
+The demo defaults to 3 GiB per sandbox so all three fit within Daytona's 10 GiB starter-tier concurrency limit. Stop unrelated sandboxes first if the account is already at its active-resource limit.
+
+| Universe | Sandbox | Baseline | Candidate future | Expected |
+|---|---|---|---|---|
+| Current | `kuberehearse-control` | Prometheus 2.55.1 + `/legacy-metrics` | Known-good state retained | PASS |
+| Proposed | `kuberehearse-proposed` | Prometheus 2.55.1 + `/legacy-metrics` | Prometheus 3.14.0 + unchanged legacy scrape | FAIL |
+| Remediated | `kuberehearse-remediated` | Prometheus 2.55.1 + `/legacy-metrics` | Prometheus 3.14.0 + `/metrics` | PASS |
+
+The cards are driven by real Daytona lifecycle events and runner stages. Final verdicts come only from each downloaded `report.json`; the dashboard does not infer or hardcode them. Fleet state and per-universe evidence are retained under `.rehearsals/fleet/<run-id>/`.
+
+The intended failure is the product result: the Proposed Prometheus Deployment rolls out, its pod and server remain ready, but `up{job="kuberehearse-demo"}` becomes `0`. In other words, deployment success is not behavioural compatibility.
+
+Useful demo variants:
+
+```bash
+# Open the control room and wait for a click before provisioning
+.venv/bin/python -m kuberehearse demo --manual-start
+
+# Keep the browser closed (useful for automation)
+.venv/bin/python -m kuberehearse demo --no-open
+
+# Stop the three sandboxes after retrieving evidence
+.venv/bin/python -m kuberehearse demo --stop
+```
+
+Daytona is structurally important here: each universe gets its own disposable sandbox, Docker daemon, k3d cluster, Kubernetes state, and evidence. The host Mac never exports its Apple Silicon image into these Ubuntu/AMD64 environments; every workload image is built inside its destination sandbox.
+
 ## Prerequisites
 
 - Python 3.12 for running without containers
@@ -121,7 +163,7 @@ The regression scenario pins Prometheus 2.55.1 and scrapes `/legacy-metrics`, th
 make rehearse-prometheus
 ```
 
-The remediation scenario performs the same upgrade while scraping the compliant `/metrics` endpoint. It should pass with `up=1` before and after:
+The remediation scenario starts from the exact same Prometheus 2.55.1 + `/legacy-metrics` baseline, then performs the same runtime upgrade while switching to the compliant `/metrics` endpoint. It should pass with `up=1` before and after:
 
 ```bash
 make rehearse-prometheus-fixed
@@ -134,7 +176,7 @@ make daytona-prometheus
 make daytona-prometheus-fixed
 ```
 
-The first command intentionally exits non-zero after downloading its FAIL evidence. That failure is the product result, not a broken test harness.
+The first command intentionally exits non-zero after downloading its FAIL evidence. That failure is the product result, not a broken test harness. This demo upgrades the `prom/prometheus` runtime used by KubeRehearse's own chart; it does not claim to upgrade the official Prometheus community Helm chart.
 
 ## Upgrade from 0.1.0 to 0.2.0
 

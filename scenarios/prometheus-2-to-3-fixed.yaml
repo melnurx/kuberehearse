@@ -23,7 +23,7 @@ spec:
     appVersion: "0.2.0"
     helmValues:
       prometheus.image.tag: v2.55.1
-      prometheus.scrapePath: /metrics
+      prometheus.scrapePath: /legacy-metrics
   upgrade:
     imageTag: "0.2.0"
     appVersion: "0.2.0"

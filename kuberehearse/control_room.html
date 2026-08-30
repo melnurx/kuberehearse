@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KubeRehearse · Future Control Room</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #050810;
+      --panel: rgba(13, 20, 34, .88);
+      --line: rgba(139, 168, 211, .2);
+      --text: #f4f7fb;
+      --muted: #8fa2bc;
+      --blue: #63c5ff;
+      --green: #54e69d;
+      --red: #ff6680;
+      --amber: #ffc861;
+      --pending: #59677b;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 50% -20%, rgba(50, 131, 216, .28), transparent 42rem),
+        radial-gradient(circle at 100% 70%, rgba(79, 52, 169, .16), transparent 34rem),
+        var(--bg);
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: .22;
+      background-image:
+        linear-gradient(rgba(112, 154, 211, .08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(112, 154, 211, .08) 1px, transparent 1px);
+      background-size: 48px 48px;
+      mask-image: linear-gradient(to bottom, black, transparent 85%);
+    }
+    .shell { width: min(1500px, calc(100% - 40px)); margin: 0 auto; padding: 30px 0 48px; position: relative; }
+    header { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
+    .event { color: var(--blue); font-size: .74rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 8px 0 5px; font-size: clamp(2.6rem, 6vw, 5.6rem); line-height: .9; letter-spacing: -.065em; }
+    .subtitle { margin: 14px 0 0; color: #c5d4e7; font-size: clamp(1rem, 2vw, 1.35rem); }
+    .pitch { margin: 5px 0 0; color: var(--muted); }
+    .launch {
+      border: 1px solid rgba(99, 197, 255, .6);
+      border-radius: 999px;
+      color: #03121d;
+      background: linear-gradient(135deg, #82ddff, #54e69d);
+      padding: 13px 20px;
+      font: inherit;
+      font-weight: 850;
+      cursor: pointer;
+      box-shadow: 0 0 32px rgba(99, 197, 255, .2);
+      transition: transform .18s, opacity .18s;
+      white-space: nowrap;
+    }
+    .launch:hover { transform: translateY(-2px); }
+    .launch:disabled { cursor: wait; opacity: .55; transform: none; }
+    .fleetbar {
+      margin-top: 28px;
+      display: grid;
+      grid-template-columns: minmax(260px, 1.6fr) repeat(5, minmax(78px, .5fr));
+      background: rgba(9, 15, 27, .78);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      overflow: hidden;
+      backdrop-filter: blur(18px);
+    }
+    .fleet-title, .stat { padding: 16px 18px; border-right: 1px solid var(--line); }
+    .stat:last-child { border-right: 0; }
+    .fleet-title strong { display: block; font-size: .76rem; letter-spacing: .15em; color: var(--blue); }
+    .fleet-title span { color: var(--muted); font-size: .86rem; }
+    .stat span { display: block; color: var(--muted); font-size: .7rem; text-transform: uppercase; letter-spacing: .09em; }
+    .stat b { display: block; margin-top: 3px; font-size: 1.35rem; }
+    .universe-map { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 30px 0 13px; color: var(--muted); font-size: .72rem; letter-spacing: .12em; font-weight: 800; }
+    .universe-map .node { border: 1px solid var(--line); border-radius: 999px; padding: 7px 11px; background: #0c1524; color: #c7dcf5; }
+    .universe-map .fork { height: 1px; width: min(14vw, 150px); background: linear-gradient(90deg, transparent, var(--blue), transparent); }
+    .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .card {
+      --accent: var(--blue);
+      position: relative;
+      min-height: 570px;
+      border: 1px solid var(--line);
+      border-top-color: color-mix(in srgb, var(--accent) 62%, transparent);
+      border-radius: 22px;
+      background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 7%, var(--panel)), var(--panel) 25%);
+      padding: 22px;
+      overflow: hidden;
+      box-shadow: 0 18px 70px rgba(0,0,0,.25);
+      transition: border-color .25s, transform .25s;
+    }
+    .card::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--accent), transparent); opacity: .7; }
+    .card.running { --accent: var(--blue); animation: breathe 2.2s ease-in-out infinite; }
+    .card.pass { --accent: var(--green); }
+    .card.fail { --accent: var(--red); }
+    .card.error { --accent: var(--amber); }
+    @keyframes breathe { 50% { box-shadow: 0 18px 75px color-mix(in srgb, var(--accent) 15%, transparent); } }
+    .card-head { display: flex; justify-content: space-between; gap: 14px; }
+    .universe-label { color: var(--accent); font-size: .74rem; font-weight: 900; letter-spacing: .15em; }
+    .card h2 { margin: 5px 0 2px; font-size: 1.35rem; }
+    .sandbox { color: var(--muted); font: .72rem ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+    .status {
+      align-self: flex-start;
+      border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
+      background: color-mix(in srgb, var(--accent) 10%, transparent);
+      color: var(--accent);
+      border-radius: 999px;
+      padding: 6px 9px;
+      font-size: .72rem;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+    .version-flow { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 9px; margin: 20px 0 14px; }
+    .version { padding: 11px; border-radius: 12px; border: 1px solid var(--line); background: rgba(3, 8, 15, .48); }
+    .version small { display: block; color: var(--muted); font-size: .65rem; text-transform: uppercase; letter-spacing: .1em; }
+    .version strong { display: block; margin-top: 3px; font-size: .95rem; }
+    .version code { color: #a9bdd6; font-size: .7rem; }
+    .arrow { color: var(--accent); font-weight: 900; }
+    .intent { min-height: 42px; margin: 0 0 16px; color: #aebed2; font-size: .82rem; line-height: 1.45; }
+    .phase { display: flex; align-items: center; gap: 8px; min-height: 35px; margin-bottom: 11px; padding: 8px 10px; border-radius: 9px; background: rgba(99, 197, 255, .06); color: #cdeaff; font: .75rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .phase .pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+    .timeline { display: grid; gap: 6px; }
+    .step { display: grid; grid-template-columns: 20px 1fr; gap: 8px; align-items: center; color: var(--muted); font-size: .79rem; }
+    .step-icon { width: 18px; height: 18px; display: grid; place-items: center; border: 1px solid var(--pending); border-radius: 50%; font-size: .67rem; font-weight: 900; }
+    .step.complete { color: #c6ecd8; } .step.complete .step-icon { color: var(--green); border-color: var(--green); }
+    .step.running { color: #d8f2ff; } .step.running .step-icon { color: var(--blue); border-color: var(--blue); animation: spin 1.4s linear infinite; }
+    .step.failed { color: #ffd0d7; } .step.failed .step-icon { color: var(--red); border-color: var(--red); }
+    .step.error { color: #ffe6af; } .step.error .step-icon { color: var(--amber); border-color: var(--amber); }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .checks { margin-top: 16px; display: grid; gap: 6px; }
+    .check { display: flex; justify-content: space-between; gap: 8px; padding: 7px 9px; border-radius: 8px; background: rgba(0,0,0,.18); color: #b8c6d8; font-size: .74rem; }
+    .check b.pass { color: var(--green); } .check b.fail { color: var(--red); }
+    .card-foot { display: flex; justify-content: space-between; gap: 10px; margin-top: 17px; color: var(--muted); font-size: .7rem; }
+    .report-link { color: var(--blue); text-decoration: none; font-weight: 800; }
+    .insight {
+      display: none;
+      margin-top: 18px;
+      grid-template-columns: minmax(230px, .8fr) 1.5fr minmax(220px, .8fr);
+      gap: 16px;
+      border: 1px solid rgba(255, 102, 128, .42);
+      border-radius: 20px;
+      background: linear-gradient(100deg, rgba(96, 18, 35, .3), rgba(14, 20, 33, .94));
+      padding: 20px;
+    }
+    .insight.visible { display: grid; }
+    .insight h3 { margin: 3px 0 8px; color: #ffbac6; font-size: 1.35rem; }
+    .insight p { margin: 0; color: var(--muted); font-size: .84rem; line-height: 1.5; }
+    .evidence-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
+    .evidence { display: flex; justify-content: space-between; padding: 9px 10px; border-radius: 9px; background: rgba(0,0,0,.2); font-size: .78rem; }
+    .evidence .yes { color: var(--green); } .evidence .no { color: var(--red); }
+    .invariant { padding: 13px; border-radius: 12px; background: #080d17; border: 1px solid var(--line); }
+    .invariant small { color: var(--muted); text-transform: uppercase; letter-spacing: .09em; }
+    .invariant code { display: block; margin: 7px 0; color: #dcedff; }
+    .observed { color: var(--red); font-weight: 900; }
+    footer { margin-top: 22px; display: flex; justify-content: space-between; gap: 20px; color: var(--muted); font-size: .8rem; }
+    footer strong { color: #cfdef0; }
+    @media (max-width: 1050px) {
+      .cards { grid-template-columns: 1fr; }
+      .card { min-height: 0; }
+      .fleetbar { grid-template-columns: repeat(3, 1fr); }
+      .fleet-title { grid-column: 1 / -1; }
+      .insight { grid-template-columns: 1fr; }
+      .universe-map { display: none; }
+    }
+    @media (max-width: 650px) {
+      .shell { width: min(100% - 22px, 1500px); padding-top: 18px; }
+      header { display: block; }
+      .launch { margin-top: 18px; width: 100%; }
+      .fleetbar { grid-template-columns: repeat(2, 1fr); }
+      .stat { border-top: 1px solid var(--line); }
+      .evidence-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div>
+        <div class="event">Daytona HackSprint · London 2026</div>
+        <h1>KubeRehearse</h1>
+        <p class="subtitle">Rehearse the future before it reaches your cluster.</p>
+        <p class="pitch">Renovate tells you an update exists. KubeRehearse tells you whether it actually works.</p>
+      </div>
+      <button class="launch" id="launch">Launch 3 Daytona universes</button>
+    </header>
+
+    <section class="fleetbar" aria-label="Daytona fleet summary">
+      <div class="fleet-title"><strong>DAYTONA FLEET</strong><span>Three real, independent Kubernetes sandboxes</span></div>
+      <div class="stat"><span>Sandboxes</span><b id="sandboxes">3</b></div>
+      <div class="stat"><span>Running</span><b id="running">0</b></div>
+      <div class="stat"><span>Completed</span><b id="completed">0</b></div>
+      <div class="stat"><span>Passed</span><b id="passed">0</b></div>
+      <div class="stat"><span>Failed</span><b id="failed">0</b></div>
+    </section>
+
+    <div class="universe-map"><span class="node">KNOWN-GOOD BASELINE</span><span class="fork"></span><span>FORK INTO CANDIDATE FUTURES</span><span class="fork"></span><span class="node">DETERMINISTIC EVIDENCE</span></div>
+    <section class="cards" id="cards" aria-live="polite"></section>
+
+    <section class="insight" id="insight" aria-live="polite"></section>
+    <footer>
+      <span><strong>Don't predict the future from configuration.</strong> Execute the future safely.</span>
+      <span id="run-id">Fleet idle</span>
+    </footer>
+  </main>
+  <script>
+    const cards = document.getElementById('cards');
+    const launch = document.getElementById('launch');
+    const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[char]));
+    const icons = {pending:'○', running:'◌', complete:'✓', failed:'×', error:'!'};
+
+    function outcome(job) {
+      if (job.result === 'PASS') return ['pass', '✓ PASS'];
+      if (job.result === 'FAIL') return ['fail', '× FAIL'];
+      if (job.state === 'error') return ['error', '! ERROR'];
+      if (job.state === 'running') return ['running', '● RUNNING'];
+      return ['pending', '○ PENDING'];
+    }
+
+    function renderCard(job) {
+      const [kind, status] = outcome(job);
+      const checks = job.checks.filter(check => check.phase === 'upgrade');
+      const checksHtml = checks.length ? `<div class="checks">${checks.map(check => `
+        <div class="check"><span>${escapeHtml(check.name)}</span><b class="${check.passed ? 'pass' : 'fail'}">${check.passed ? 'PASS' : 'FAIL'}</b></div>`).join('')}</div>` : '';
+      const report = job.reportPath ? `<a class="report-link" target="_blank" href="/api/demo/jobs/${job.id}/report">Open evidence ↗</a>` : '<span>Evidence pending</span>';
+      return `<article class="card ${kind}">
+        <div class="card-head"><div><div class="universe-label">${escapeHtml(job.label)} UNIVERSE</div><h2>${escapeHtml(job.title)}</h2><div class="sandbox">Daytona · ${escapeHtml(job.sandbox)}${job.sandboxId ? ` · ${escapeHtml(job.sandboxId.slice(0, 8))}` : ''}</div></div><div class="status">${status}</div></div>
+        <div class="version-flow"><div class="version"><small>Same baseline</small><strong>Prometheus ${escapeHtml(job.baseline.prometheus)}</strong><code>${escapeHtml(job.baseline.scrapePath)}</code></div><div class="arrow">→</div><div class="version"><small>Candidate future</small><strong>Prometheus ${escapeHtml(job.upgrade.prometheus)}</strong><code>${escapeHtml(job.upgrade.scrapePath)}</code></div></div>
+        <p class="intent">${escapeHtml(job.intent)}</p>
+        <div class="phase"><span class="pulse"></span><span>${escapeHtml(job.stage)}</span></div>
+        <div class="timeline">${job.steps.map(step => `<div class="step ${step.state}"><span class="step-icon">${icons[step.state] || '○'}</span><span>${escapeHtml(step.name)}</span></div>`).join('')}</div>
+        ${checksHtml}
+        <div class="card-foot"><span>${Number(job.elapsedSeconds || 0).toFixed(1)}s elapsed</span>${report}</div>
+      </article>`;
+    }
+
+    function renderInsight(insight) {
+      const panel = document.getElementById('insight');
+      if (!insight) { panel.className = 'insight'; panel.innerHTML = ''; return; }
+      panel.className = 'insight visible';
+      panel.innerHTML = `<div><div class="event">Deterministic finding</div><h3>⚠ ${escapeHtml(insight.title)}</h3><p>The deployment succeeded, but the behaviour we actually care about broke.</p></div>
+        <div class="evidence-grid"><div class="evidence"><span>Upgrade deployment</span><b class="${insight.deployment ? 'yes':'no'}">${insight.deployment ? 'PASS':'FAIL'}</b></div><div class="evidence"><span>Prometheus readiness</span><b class="${insight.prometheusReady ? 'yes':'no'}">${insight.prometheusReady ? 'PASS':'FAIL'}</b></div><div class="evidence"><span>Metrics scrape</span><b class="${insight.metricsScrape ? 'yes':'no'}">${insight.metricsScrape ? 'PASS':'FAIL'}</b></div><div class="evidence"><span>Runtime transition</span><b>${escapeHtml(insight.baselineVersion)} → ${escapeHtml(insight.upgradeVersion)}</b></div></div>
+        <div class="invariant"><small>Behavioural invariant</small><code>${escapeHtml(insight.invariant)}</code><span>Observed: <b class="observed">${escapeHtml(insight.observed ?? 'see evidence')}</b></span></div>`;
+    }
+
+    function render(data) {
+      cards.innerHTML = data.jobs.map(renderCard).join('');
+      for (const key of ['sandboxes','running','completed','passed','failed']) document.getElementById(key).textContent = data.summary[key];
+      launch.disabled = data.state === 'running';
+      launch.textContent = data.state === 'running' ? 'Fleet running…' : data.runId ? 'Run three new universes' : 'Launch 3 Daytona universes';
+      document.getElementById('run-id').textContent = data.runId ? `Fleet run ${data.runId}` : 'Fleet idle';
+      renderInsight(data.insight);
+    }
+
+    async function refresh() {
+      try { const response = await fetch('/api/demo', {cache:'no-store'}); render(await response.json()); }
+      catch (error) { document.getElementById('run-id').textContent = `Control room disconnected: ${error}`; }
+    }
+    launch.addEventListener('click', async () => {
+      launch.disabled = true;
+      await fetch('/api/demo/start', {method:'POST'});
+      await refresh();
+    });
+    refresh();
+    setInterval(refresh, 750);
+  </script>
+</body>
+</html>

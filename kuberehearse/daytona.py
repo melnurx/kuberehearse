@@ -10,13 +10,33 @@ import subprocess
 import tarfile
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, Callable
 
 from kuberehearse.scenario import Scenario
 
 
 class DaytonaError(RuntimeError):
     """Raised when Daytona lifecycle or remote execution fails."""
+
+
+class DaytonaRehearsalFailed(DaytonaError):
+    """A rehearsal produced a deterministic FAIL report inside Daytona."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        local_report: Path,
+        remote_report: PurePosixPath,
+        returncode: int,
+    ) -> None:
+        super().__init__(message)
+        self.local_report = local_report
+        self.remote_report = remote_report
+        self.returncode = returncode
+
+
+DaytonaEventCallback = Callable[[str, dict[str, Any]], None]
 
 
 REMOTE_REPOSITORY = PurePosixPath("/workspace/kuberehearse")
@@ -78,6 +98,7 @@ class DaytonaAdapter:
         dockerfile: Path,
         sync: bool,
         cleanup: str | None,
+        event_callback: DaytonaEventCallback | None = None,
     ) -> None:
         self.scenario = scenario
         self.scenario_path = scenario_path.resolve()
@@ -92,6 +113,7 @@ class DaytonaAdapter:
         self.dockerfile = dockerfile
         self.sync = sync
         self.cleanup = cleanup
+        self.event_callback = event_callback
         try:
             self.relative_scenario = self.scenario_path.relative_to(self.workdir)
         except ValueError as error:
@@ -103,6 +125,7 @@ class DaytonaAdapter:
         local_report: Path | None = None
         remote_result: subprocess.CompletedProcess[str] | None = None
 
+        self._emit("adapter_started", sandbox=self.sandbox)
         try:
             sandbox_info = self._find_sandbox()
             if sandbox_info is None:
@@ -112,6 +135,14 @@ class DaytonaAdapter:
             else:
                 self._ensure_started(sandbox_info)
                 sandbox_info = self._sandbox_info()
+
+            self._emit(
+                "sandbox_ready",
+                sandbox=self.sandbox,
+                sandbox_id=sandbox_info.get("id"),
+                created=created,
+                region=sandbox_info.get("target"),
+            )
 
             architecture = self._remote(
                 ["uname", "-m"],
@@ -124,6 +155,7 @@ class DaytonaAdapter:
 
             if self.sync:
                 self._sync_workspace()
+            self._emit("source_ready", sandbox=self.sandbox, architecture=architecture)
 
             remote_scenario = REMOTE_REPOSITORY / self.relative_scenario.as_posix()
             remote_command = (
@@ -137,12 +169,26 @@ class DaytonaAdapter:
             )
             combined_output = remote_result.stdout + "\n" + remote_result.stderr
             remote_report = parse_report_path(combined_output)
+            self._emit(
+                "evidence_started",
+                sandbox=self.sandbox,
+                remote_report=str(remote_report),
+            )
             local_report = self._download_report(remote_report, sandbox_info, created)
+            self._emit(
+                "evidence_ready",
+                sandbox=self.sandbox,
+                local_report=str(local_report),
+                remote_report=str(remote_report),
+            )
 
             if remote_result.returncode != 0:
-                raise DaytonaError(
+                raise DaytonaRehearsalFailed(
                     f"remote rehearsal failed with exit code {remote_result.returncode}; "
-                    f"evidence downloaded to {local_report.parent}"
+                    f"evidence downloaded to {local_report.parent}",
+                    local_report=local_report,
+                    remote_report=remote_report,
+                    returncode=remote_result.returncode,
                 )
         finally:
             if self.cleanup == "stop":
@@ -155,7 +201,31 @@ class DaytonaAdapter:
         print(f"\nDAYTONA PASS: {self.scenario.name}", flush=True)
         print(f"Remote report: {remote_report}", flush=True)
         print(f"Local report: {local_report}", flush=True)
+        self._emit(
+            "adapter_completed",
+            sandbox=self.sandbox,
+            local_report=str(local_report),
+        )
         return local_report
+
+    def _emit(self, event: str, **payload: Any) -> None:
+        if self.event_callback is not None:
+            self.event_callback(event, payload)
+
+    def _observe_rehearsal_line(self, line: str) -> None:
+        stripped = line.strip()
+        if stripped.startswith("== ") and stripped.endswith(" =="):
+            self._emit(
+                "rehearsal_stage",
+                sandbox=self.sandbox,
+                stage=stripped[3:-3].strip(),
+            )
+        elif stripped.startswith("Report: "):
+            self._emit(
+                "report_announced",
+                sandbox=self.sandbox,
+                remote_report=stripped.removeprefix("Report: ").strip(),
+            )
 
     def _find_sandbox(self) -> dict[str, Any] | None:
         result = self._cli(["list", "--format", "json"], stage="list")
@@ -327,17 +397,47 @@ class DaytonaAdapter:
         check: bool = True,
     ) -> subprocess.CompletedProcess[str]:
         command = ["daytona", *arguments]
+        command_cwd = self.workdir
+        if stage == "create":
+            # Daytona CLI v0.207 writes a fixed `context.tar` in its process cwd.
+            # Give concurrent sandbox builds isolated working directories so the
+            # CLI processes cannot delete one another's build context.
+            command_cwd = self.output_root / ".daytona-cli"
+            command_cwd.mkdir(parents=True, exist_ok=True)
         if stage == "sync-chunk":
             print("[daytona:sync-chunk] uploading source chunk", flush=True)
         else:
             print(f"[daytona:{stage}] $ {shlex.join(command)}", flush=True)
-        completed = subprocess.run(
-            command,
-            cwd=self.workdir,
-            text=True,
-            capture_output=True,
-            check=False,
-        )
+        if stage == "rehearsal":
+            process = subprocess.Popen(
+                command,
+                cwd=command_cwd,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                bufsize=1,
+            )
+            output: list[str] = []
+            assert process.stdout is not None
+            for line in process.stdout:
+                output.append(line)
+                print(f"[{self.sandbox}] {line}", end="", flush=True)
+                self._observe_rehearsal_line(line)
+            returncode = process.wait()
+            completed = subprocess.CompletedProcess(
+                command,
+                returncode,
+                stdout="".join(output),
+                stderr="",
+            )
+        else:
+            completed = subprocess.run(
+                command,
+                cwd=command_cwd,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
         quiet_output_stages = {
             "list",
             "info",
@@ -346,12 +446,18 @@ class DaytonaAdapter:
             "sync-extract",
             "download-report",
         }
-        if completed.stdout.strip() and stage not in quiet_output_stages:
+        if (
+            completed.stdout.strip()
+            and stage not in quiet_output_stages
+            and stage != "rehearsal"
+        ):
             print(completed.stdout.rstrip(), flush=True)
         if completed.stderr.strip():
             print(completed.stderr.rstrip(), flush=True)
         if check and completed.returncode != 0:
+            detail = (completed.stderr or completed.stdout).strip().splitlines()
+            suffix = f": {detail[-1]}" if detail else ""
             raise DaytonaError(
-                f"Daytona {stage} failed with exit code {completed.returncode}"
+                f"Daytona {stage} failed with exit code {completed.returncode}{suffix}"
             )
         return completed

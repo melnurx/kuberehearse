@@ -24,10 +24,12 @@ if [[ "$#" -eq 0 ]]; then
   set -- run scenarios/app-upgrade.yaml
 fi
 
+mkdir -p /root/.kube
+
 docker run --rm --network host \
   --volume /var/run/docker.sock:/var/run/docker.sock \
   --volume "${repo_dir}:${repo_dir}" \
-  --volume /root/.kube:/root/.kube:ro \
+  --volume /root/.kube:/root/.kube \
   --volume /usr/local/bin/docker:/usr/local/bin/docker:ro \
   --volume /usr/local/bin/k3d:/usr/local/bin/k3d:ro \
   --volume /usr/local/bin/kubectl:/usr/local/bin/kubectl:ro \

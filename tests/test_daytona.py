@@ -1,10 +1,13 @@
 import io
 from pathlib import Path, PurePosixPath
+import subprocess
 import tarfile
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from kuberehearse.daytona import (
+    DaytonaAdapter,
     DaytonaError,
     create_workspace_bundle,
     parse_report_path,
@@ -44,6 +47,37 @@ class DaytonaTests(unittest.TestCase):
     def test_rejects_report_path_outside_workspace(self) -> None:
         with self.assertRaisesRegex(DaytonaError, "unexpected report path"):
             parse_report_path("Report: /tmp/report.md\n")
+
+    def test_observes_real_rehearsal_stage_lines(self) -> None:
+        events = []
+        adapter = object.__new__(DaytonaAdapter)
+        adapter.sandbox = "sandbox"
+        adapter.event_callback = lambda event, payload: events.append((event, payload))
+
+        adapter._observe_rehearsal_line("== upgrade-checks ==\n")
+
+        self.assertEqual(events[0][0], "rehearsal_stage")
+        self.assertEqual(events[0][1]["stage"], "upgrade-checks")
+
+    def test_create_uses_an_isolated_cli_working_directory(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            adapter = object.__new__(DaytonaAdapter)
+            adapter.workdir = root
+            adapter.output_root = root / "universe-output"
+
+            with patch(
+                "kuberehearse.daytona.subprocess.run",
+                return_value=subprocess.CompletedProcess(
+                    ["daytona", "create"], 0, stdout="", stderr=""
+                ),
+            ) as run:
+                adapter._cli(["create"], stage="create")
+
+            self.assertEqual(
+                run.call_args.kwargs["cwd"],
+                root / "universe-output" / ".daytona-cli",
+            )
 
 
 if __name__ == "__main__":

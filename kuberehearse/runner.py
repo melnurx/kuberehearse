@@ -173,12 +173,23 @@ class RehearsalRunner:
         )
         if existing.returncode == 0:
             print(f"Using existing cluster {self.scenario.cluster_name}", flush=True)
-            return
+        else:
+            self.commands.run(
+                "cluster-create",
+                ["k3d", "cluster", "create", self.scenario.cluster_name],
+            )
+            self.cluster_created = True
         self.commands.run(
-            "cluster-create",
-            ["k3d", "cluster", "create", self.scenario.cluster_name],
+            "cluster-kubeconfig",
+            [
+                "k3d",
+                "kubeconfig",
+                "merge",
+                self.scenario.cluster_name,
+                "--kubeconfig-merge-default",
+                "--kubeconfig-switch-context",
+            ],
         )
-        self.cluster_created = True
 
     def _deploy(self, phase: str, version: VersionSpec) -> None:
         image = f"{self.scenario.image_repository}:{version.image_tag}"
