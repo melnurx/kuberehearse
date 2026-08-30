@@ -74,7 +74,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     demo_parser = subparsers.add_parser(
         "demo",
-        help="launch the three-universe Daytona fleet and visual control room",
+        help="launch the Daytona judge demo and visual control room",
     )
     demo_parser.add_argument("--host", default="127.0.0.1")
     demo_parser.add_argument("--port", type=int, default=8765)
@@ -97,7 +97,12 @@ def build_parser() -> argparse.ArgumentParser:
     demo_parser.add_argument(
         "--no-sync",
         action="store_true",
-        help="use repositories already present in all three sandboxes",
+        help="use repositories already present in the sandboxes",
+    )
+    demo_parser.add_argument(
+        "--full",
+        action="store_true",
+        help="run the preserved three-universe fleet instead of the two-universe judge flow",
     )
     demo_parser.add_argument(
         "--manual-start",
@@ -113,12 +118,12 @@ def build_parser() -> argparse.ArgumentParser:
     demo_cleanup.add_argument(
         "--stop",
         action="store_true",
-        help="stop all three sandboxes after evidence retrieval",
+        help="stop the sandboxes after evidence retrieval",
     )
     demo_cleanup.add_argument(
         "--delete",
         action="store_true",
-        help="delete all three sandboxes after evidence retrieval",
+        help="delete the sandboxes after evidence retrieval",
     )
     return parser
 
@@ -175,8 +180,28 @@ def main(argv: list[str] | None = None) -> int:
                 dockerfile=args.dockerfile,
                 sync=not args.no_sync,
                 cleanup=cleanup,
+                universes=None if args.full else ("control", "proposed"),
             )
-            control_room = create_app(fleet)
+            remediation = None
+            if not args.full:
+                remediation = DemoFleet(
+                    workdir=args.workdir,
+                    output_root=args.output_dir / "optional-remediation",
+                    region=args.region,
+                    cpu=args.cpu,
+                    memory=args.memory,
+                    disk=args.disk,
+                    auto_stop=args.auto_stop,
+                    dockerfile=args.dockerfile,
+                    sync=not args.no_sync,
+                    cleanup=cleanup,
+                    universes=("remediated",),
+                )
+            control_room = create_app(
+                fleet,
+                remediation_fleet=remediation,
+                full_mode=args.full,
+            )
             url = f"http://{args.host}:{args.port}"
             print(f"KubeRehearse Control Room: {url}", flush=True)
             if not args.manual_start:

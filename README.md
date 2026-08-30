@@ -4,9 +4,9 @@ KubeRehearse is a deterministic Kubernetes upgrade-rehearsal demo for the Dayton
 
 > **Your pipeline proves the upgrade installs. KubeRehearse proves the system still behaves.**
 
-KubeRehearse does not predict the future from configuration. It executes three candidate futures safely in separate Daytona sandboxes, verifies each with deterministic checks, and presents the comparison in a live control room.
+KubeRehearse does not predict the future from configuration. It executes candidate futures safely in separate Daytona sandboxes, verifies each with deterministic checks, and presents the comparison in a live control room.
 
-## Judge demo: real dependency PR, three Daytona futures
+## Judge demo: real dependency PR, two Daytona futures
 
 Install the small host-side orchestration dependency set, then launch the demo from the repository root:
 
@@ -15,7 +15,7 @@ Install the small host-side orchestration dependency set, then launch the demo f
 make demo-daytona
 ```
 
-This opens <http://127.0.0.1:8765> **before provisioning anything**. The opening screen discovers a real, open Renovate PR in `melnurx/kuberehearse` through GitHub's public read-only API. It enables **Rehearse before staging** only when fresh GitHub evidence proves all of the following:
+This opens <http://127.0.0.1:8765> **before provisioning anything**. The opening screen discovers a real, open Renovate PR in `melnurx/kuberehearse` through GitHub's public read-only API. It enables **Rehearse in Kubernetes** only when fresh GitHub evidence proves all of the following:
 
 - the author is the Renovate bot;
 - the only changed file is `demo/renovate-prometheus/Chart.yaml`;
@@ -27,15 +27,16 @@ No GitHub token, OAuth flow, write permission, webhook, or KubeRehearse GitHub A
 
 The PR is the real upstream Helm dependency boundary. The current hackathon engine deliberately remains a lightweight deterministic fixture: it executes the exact Prometheus runtime compatibility boundary introduced by that chart transition, **2.55.1 → 3.0.0**, without claiming to install the upstream chart.
 
-After the judge clicks the validated PR, KubeRehearse concurrently creates or reuses exactly three independent Linux/AMD64 Daytona sandboxes:
+After the judge clicks the validated PR, KubeRehearse concurrently creates or reuses exactly two independent Linux/AMD64 Daytona sandboxes:
 
-The demo defaults to 3 GiB per sandbox so all three fit within Daytona's 10 GiB starter-tier concurrency limit. Stop unrelated sandboxes first if the account is already at its active-resource limit.
+The demo defaults to 3 GiB per sandbox. Stop unrelated sandboxes first if the account is already at its active-resource limit.
 
 | Universe | Sandbox | Baseline | Candidate future | Expected |
 |---|---|---|---|---|
 | Baseline | `kuberehearse-control` | Prometheus 2.55.1 + `/legacy-metrics` | Known-good state retained | PASS |
 | Upgrade as-is | `kuberehearse-proposed` | Prometheus 2.55.1 + `/legacy-metrics` | Prometheus 3.0.0 + unchanged legacy scrape | Expected regression |
-| Candidate remediation | `kuberehearse-remediated` | Prometheus 2.55.1 + `/legacy-metrics` | Prometheus 3.0.0 + `PrometheusText0.0.4` fallback | PASS |
+
+When the regression is proven, the Control Room offers **Verify known remediation** as an optional, separate third question. It launches only `kuberehearse-remediated`, verifies the known protocol fallback in an isolated future, and retains its own evidence. The primary merge decision never waits for this run.
 
 The cards are driven by real Daytona lifecycle events and runner stages. Final verdicts come only from each downloaded `report.json`; the dashboard does not infer or hardcode them from the PR. The selected PR number, base SHA, head SHA, branch, and dependency versions are attached to fleet state and retained with per-universe evidence under `.rehearsals/fleet/<run-id>/`.
 
@@ -50,9 +51,14 @@ Useful demo variants:
 # Keep the browser closed (useful for automation)
 .venv/bin/python -m kuberehearse demo --no-open
 
-# Stop the three sandboxes after retrieving evidence
+# Preserve the original all-at-once three-universe capability
+make demo-daytona-full
+
+# Stop the active sandboxes after retrieving evidence
 .venv/bin/python -m kuberehearse demo --stop
 ```
+
+`make demo-daytona` is the submission path: two concurrent universes followed by an optional remediation run. `make demo-daytona-full` is the preserved fallback: baseline, upgrade as-is, and candidate remediation all run concurrently as before.
 
 Daytona is structurally important here: each universe gets its own disposable sandbox, Docker daemon, k3d cluster, Kubernetes state, and evidence. The host Mac never exports its Apple Silicon image into these Ubuntu/AMD64 environments; every workload image is built inside its destination sandbox.
 

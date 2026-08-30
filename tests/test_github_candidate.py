@@ -116,12 +116,19 @@ class GitHubCandidateTests(unittest.TestCase):
         self.assertIsNone(non_renovate.discover())
         self.assertIsNone(unrelated.discover())
 
-    def test_fresh_validation_rejects_wrong_version_and_changed_head(self) -> None:
+    def test_unsupported_transition_is_visible_but_cannot_start(self) -> None:
         wrong_version = GitHubFixture(
             new_chart=NEW_CHART.replace('"26.0.0"', '"27.0.0"')
         )
-        with self.assertRaises(CandidateValidationError):
-            GitHubClient(wrong_version.fetch).fetch_candidate(42)
+        service = UpgradeCandidateService(GitHubClient(wrong_version.fetch))
+        state = service.snapshot()
+        self.assertEqual(state["status"], "unsupported")
+        self.assertEqual(state["candidate"]["dependency"]["toVersion"], "27.0.0")
+        self.assertIsNone(state["candidate"]["impact"])
+        with self.assertRaisesRegex(CandidateValidationError, "No rehearsal profile"):
+            service.validate(42, "head-sha")
+
+    def test_fresh_validation_rejects_changed_head(self) -> None:
 
         service = UpgradeCandidateService(GitHubClient(GitHubFixture().fetch))
         with self.assertRaisesRegex(CandidateValidationError, "changed after selection"):
@@ -153,7 +160,7 @@ class GitHubCandidateTests(unittest.TestCase):
         client.unavailable = True
         cached = service.snapshot()
         self.assertEqual(cached["status"], "cached")
-        self.assertEqual(cached["candidate"]["prNumber"], 42)
+        self.assertEqual(cached["candidate"]["pr"]["number"], 42)
         self.assertIn("network unavailable", cached["error"])
 
         empty = UpgradeCandidateService(

@@ -1,9 +1,10 @@
-"""Concurrent orchestration for the three-universe Daytona demo fleet."""
+"""Concurrent orchestration for selectable Daytona demo universes."""
 
 from __future__ import annotations
 
 import copy
 import json
+import re
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
@@ -60,8 +61,8 @@ UNIVERSES = (
     ),
     UniverseSpec(
         id="proposed",
-        label="UPGRADE AS-IS",
-        title="What happens if we apply this PR's runtime boundary unchanged",
+        label="PR CANDIDATE",
+        title="What happens if we merge this dependency upgrade",
         sandbox="kuberehearse-proposed",
         scenario="scenarios/prometheus-2-to-3.yaml",
         expected_result="FAIL",
@@ -168,7 +169,7 @@ class DemoAlreadyRunning(RuntimeError):
 
 
 class DemoFleet:
-    """Own the live state and execution of exactly three Daytona universes."""
+    """Own live state for a selected subset of proven Daytona universes."""
 
     def __init__(
         self,
@@ -184,6 +185,7 @@ class DemoFleet:
         sync: bool = True,
         cleanup: str | None = None,
         adapter_factory: AdapterFactory = DaytonaAdapter,
+        universes: tuple[str, ...] | None = None,
     ) -> None:
         self.workdir = workdir.resolve()
         self.output_root = output_root.resolve()
@@ -196,6 +198,14 @@ class DemoFleet:
         self.sync = sync
         self.cleanup = cleanup
         self.adapter_factory = adapter_factory
+        requested = universes or tuple(spec.id for spec in UNIVERSES)
+        available = {spec.id: spec for spec in UNIVERSES}
+        unknown = [universe_id for universe_id in requested if universe_id not in available]
+        if unknown:
+            raise ValueError(f"unknown demo universe: {', '.join(unknown)}")
+        if not requested or len(set(requested)) != len(requested):
+            raise ValueError("demo universes must be non-empty and unique")
+        self.universe_specs = tuple(available[universe_id] for universe_id in requested)
         self._lock = threading.RLock()
         self._thread: threading.Thread | None = None
         self.run_id: str | None = None
@@ -207,7 +217,7 @@ class DemoFleet:
 
     def _new_jobs(self) -> dict[str, FleetJob]:
         jobs: dict[str, FleetJob] = {}
-        for spec in UNIVERSES:
+        for spec in self.universe_specs:
             scenario = load_scenario(self.workdir / spec.scenario)
             jobs[spec.id] = FleetJob(
                 spec=spec,
@@ -261,7 +271,7 @@ class DemoFleet:
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
             now = _utc_now()
-            jobs = [self.jobs[spec.id].to_dict(now) for spec in UNIVERSES]
+            jobs = [self.jobs[spec.id].to_dict(now) for spec in self.universe_specs]
             summary = {
                 "sandboxes": len(jobs),
                 "pending": sum(job["state"] == "pending" for job in jobs),
@@ -295,11 +305,12 @@ class DemoFleet:
 
     def _run_fleet(self) -> None:
         with ThreadPoolExecutor(
-            max_workers=3,
+            max_workers=len(self.universe_specs),
             thread_name_prefix="kuberehearse-universe",
         ) as executor:
             futures = {
-                executor.submit(self._run_universe, spec): spec.id for spec in UNIVERSES
+                executor.submit(self._run_universe, spec): spec.id
+                for spec in self.universe_specs
             }
             for future in as_completed(futures):
                 job_id = futures[future]
@@ -440,22 +451,35 @@ class DemoFleet:
         if job is None or job.report is None or job.result != "FAIL":
             return None
         stages = {stage["name"]: stage for stage in job.report.get("stages", [])}
-        checks = {
-            (check["phase"], check["name"]): check
+        upgrade_checks = [
+            check
             for check in job.report.get("checks", [])
-        }
-        readiness = checks.get(("upgrade", "prometheus-ready"), {})
-        scrape = checks.get(("upgrade", "legacy-target-up"), {})
+            if check.get("phase") == "upgrade"
+        ]
+        behaviour = next(
+            (check for check in reversed(upgrade_checks) if not check.get("passed")),
+            upgrade_checks[-1] if upgrade_checks else {},
+        )
+        platform = next(
+            (check for check in upgrade_checks if check is not behaviour),
+            {},
+        )
+        details = str(behaviour.get("details", ""))
+        values = re.search(r"expected '([^']+)', got '([^']+)'", details)
+        candidate = self.candidate or {}
+        impact = candidate.get("impact") or {}
         return {
             "title": "Behavioural regression detected",
             "deployment": bool(stages.get("upgrade-deploy", {}).get("passed")),
-            "prometheusReady": bool(readiness.get("passed")),
-            "metricsScrape": bool(scrape.get("passed")),
-            "invariant": 'up{job="kuberehearse-demo"} = 1',
-            "observed": "0" if "got '0'" in str(scrape.get("details", "")) else None,
-            "details": scrape.get("details"),
-            "baselineVersion": job.baseline["prometheus"],
-            "upgradeVersion": job.upgrade["prometheus"],
+            "platformReady": bool(platform.get("passed")),
+            "behaviourPassed": bool(behaviour.get("passed")),
+            "metric": candidate.get("behaviourMetric"),
+            "expected": values.group(1) if values else None,
+            "observed": values.group(2) if values else None,
+            "details": behaviour.get("details"),
+            "component": impact.get("component"),
+            "baselineVersion": impact.get("fromVersion"),
+            "upgradeVersion": impact.get("toVersion"),
         }
 
     def _write_fleet_report_locked(self) -> None:

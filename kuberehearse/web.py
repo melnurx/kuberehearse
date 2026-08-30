@@ -29,8 +29,21 @@ def create_app(
     *,
     workdir: Path | None = None,
     candidate_service: UpgradeCandidateService | None = None,
+    remediation_fleet: DemoFleet | None = None,
+    full_mode: bool = False,
 ) -> FastAPI:
-    demo_fleet = fleet or DemoFleet(workdir=workdir or Path.cwd())
+    repository = workdir or Path.cwd()
+    demo_fleet = fleet or DemoFleet(
+        workdir=repository,
+        universes=None if full_mode else ("control", "proposed"),
+    )
+    remediation = remediation_fleet
+    if remediation is None and not full_mode:
+        remediation = DemoFleet(
+            workdir=repository,
+            output_root=Path(".rehearsals/fleet-remediation"),
+            universes=("remediated",),
+        )
     candidates = candidate_service or UpgradeCandidateService()
     app = FastAPI(
         title="KubeRehearse Control Room",
@@ -39,7 +52,9 @@ def create_app(
         openapi_url=None,
     )
     app.state.demo_fleet = demo_fleet
+    app.state.remediation_fleet = remediation
     app.state.candidate_service = candidates
+    app.state.full_mode = full_mode
 
     @app.get("/", response_class=HTMLResponse)
     def control_room() -> str:
@@ -63,7 +78,10 @@ def create_app(
 
     @app.get("/api/demo")
     def demo_state() -> dict[str, object]:
-        return demo_fleet.snapshot()
+        state = demo_fleet.snapshot()
+        state["mode"] = "full" if full_mode else "judge"
+        state["remediationAvailable"] = remediation is not None
+        return state
 
     @app.get("/api/demo/jobs/{job_id}")
     def demo_job(job_id: str) -> dict[str, object]:
@@ -75,6 +93,51 @@ def create_app(
     @app.get("/api/demo/jobs/{job_id}/report")
     def demo_report(job_id: str) -> dict[str, object]:
         report = demo_fleet.report(job_id)
+        if report is None:
+            raise HTTPException(status_code=404, detail="report not available")
+        return report
+
+    @app.get("/api/remediation")
+    def remediation_state() -> dict[str, object]:
+        if remediation is None:
+            raise HTTPException(
+                status_code=404,
+                detail="optional remediation is not available in full mode",
+            )
+        return remediation.snapshot()
+
+    @app.post("/api/remediation/start", status_code=202)
+    def start_remediation() -> dict[str, object]:
+        if remediation is None:
+            raise HTTPException(
+                status_code=409,
+                detail="the remediation universe is already part of full mode",
+            )
+        main = demo_fleet.snapshot()
+        proposed = next(
+            (job for job in main["jobs"] if job["id"] == "proposed"),
+            None,
+        )
+        if (
+            main["state"] != "complete"
+            or proposed is None
+            or proposed["result"] != "FAIL"
+            or main.get("candidate") is None
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="verify a regression in the PR candidate before remediation",
+            )
+        try:
+            return remediation.start(main["candidate"])
+        except DemoAlreadyRunning as error:
+            raise HTTPException(status_code=409, detail=str(error)) from error
+
+    @app.get("/api/remediation/jobs/{job_id}/report")
+    def remediation_report(job_id: str) -> dict[str, object]:
+        if remediation is None:
+            raise HTTPException(status_code=404, detail="report not available")
+        report = remediation.report(job_id)
         if report is None:
             raise HTTPException(status_code=404, detail="report not available")
         return report

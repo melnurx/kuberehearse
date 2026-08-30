@@ -160,7 +160,7 @@ class FleetTests(unittest.TestCase):
                 {tuple(job["baseline"].values()) for job in result["jobs"]},
                 {("2.55.1", "/legacy-metrics", "")},
             )
-            self.assertFalse(result["insight"]["metricsScrape"])
+            self.assertFalse(result["insight"]["behaviourPassed"])
             self.assertEqual(result["insight"]["observed"], "0")
             self.assertEqual(result["candidate"], candidate)
             fleet_report = Path(directory) / result["runId"] / "fleet.json"
@@ -169,6 +169,23 @@ class FleetTests(unittest.TestCase):
                 json.loads(fleet_report.read_text(encoding="utf-8"))["candidate"],
                 candidate,
             )
+
+    def test_judge_mode_runs_exactly_two_workers_concurrently(self) -> None:
+        FakeDaytonaAdapter.barrier = threading.Barrier(2)
+        with TemporaryDirectory() as directory:
+            fleet = DemoFleet(
+                workdir=Path.cwd(),
+                output_root=Path(directory),
+                adapter_factory=FakeDaytonaAdapter,
+                universes=("control", "proposed"),
+            )
+
+            result = fleet.run_sync()
+
+        self.assertEqual(FakeDaytonaAdapter.max_active, 2)
+        self.assertEqual(result["summary"]["sandboxes"], 2)
+        self.assertEqual([job["id"] for job in result["jobs"]], ["control", "proposed"])
+        self.assertNotIn("remediated", {job["id"] for job in result["jobs"]})
 
     def test_control_room_exposes_required_routes(self) -> None:
         with TemporaryDirectory() as directory:
@@ -186,13 +203,16 @@ class FleetTests(unittest.TestCase):
             self.assertIn("/api/demo", paths)
             self.assertIn("/api/demo/jobs/{job_id}", paths)
             self.assertIn("/api/demo/jobs/{job_id}/report", paths)
+            self.assertIn("/api/remediation/start", paths)
+            self.assertIn("/api/remediation", paths)
             html = CONTROL_ROOM_HTML.read_text(encoding="utf-8")
-            self.assertIn("REHEARSE BEFORE STAGING", html)
-            self.assertIn("No validated Renovate PR yet", html)
-            self.assertIn("Small PR → large runtime consequence", html)
+            self.assertIn("REHEARSE IN KUBERNETES", html)
+            self.assertIn("No eligible upgrade PR found", html)
+            self.assertIn("What this small PR brings with it", html)
             self.assertIn("Open PR ↗", html)
-            self.assertIn("DO NOT PROMOTE AS-IS", html)
-            self.assertIn("Green deploy. Blind monitoring.", html)
+            self.assertIn("DO NOT MERGE AS-IS", html)
+            self.assertIn("GREEN DEPLOY.", html)
+            self.assertIn("Two isolated futures, one decision", html)
             self.assertIn("Three isolated futures, one decision", html)
             remediated = next(job for job in fleet.snapshot()["jobs"] if job["id"] == "remediated")
             self.assertEqual(remediated["label"], "CANDIDATE REMEDIATION")
@@ -202,11 +222,20 @@ class FleetTests(unittest.TestCase):
             self.assertIn("localStorage.getItem('kuberehearse-theme')", html)
             self.assertNotIn("prefers-color-scheme", html)
             self.assertNotIn('<option value="system">', html)
-            self.assertIn("Demo fixture:", html)
+            self.assertIn("Evidence &amp; internals", html)
             self.assertNotIn("/legacy-metrics", html)
             self.assertNotIn('id="passed"', html)
             self.assertNotIn('id="failed"', html)
             self.assertNotIn("PR #42", html)
+            for product_knowledge in (
+                "Prometheus",
+                "25.30.0",
+                "26.0.0",
+                "2.55.1",
+                "3.0.0",
+                "fallback_scrape_protocol",
+            ):
+                self.assertNotIn(product_knowledge, html)
 
 
 if __name__ == "__main__":

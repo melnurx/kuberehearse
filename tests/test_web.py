@@ -4,13 +4,15 @@ from fastapi.testclient import TestClient
 
 from kuberehearse.github_candidate import (
     CandidateValidationError,
+    RehearsalCandidate,
     UpgradeCandidate,
 )
+from kuberehearse.rehearsal_profile import PROMETHEUS_2_TO_3
 from kuberehearse.web import create_app
 
 
-def candidate() -> UpgradeCandidate:
-    return UpgradeCandidate(
+def candidate() -> RehearsalCandidate:
+    upgrade = UpgradeCandidate(
         pr_number=42,
         title="Update Helm release prometheus to v26.0.0",
         author_login="renovate[bot]",
@@ -24,18 +26,20 @@ def candidate() -> UpgradeCandidate:
         new_chart_version="26.0.0",
         fetched_at="2026-08-30T12:00:00+00:00",
     )
+    return RehearsalCandidate(upgrade=upgrade, profile=PROMETHEUS_2_TO_3)
 
 
 class RecordingFleet:
-    def __init__(self) -> None:
+    def __init__(self, state=None) -> None:
         self.selected = None
+        self.state = state or {"state": "idle", "candidate": None, "jobs": []}
 
     def start(self, selected):
         self.selected = selected
         return {"state": "running", "candidate": selected}
 
     def snapshot(self):
-        return {"state": "idle", "candidate": None, "jobs": []}
+        return self.state
 
     def job_snapshot(self, job_id):
         return None
@@ -90,11 +94,12 @@ class WebCandidateTests(unittest.TestCase):
             )
 
         self.assertEqual(response.status_code, 202)
-        self.assertEqual(fleet.selected["prNumber"], 42)
-        self.assertEqual(fleet.selected["baseSha"], "base-sha")
-        self.assertEqual(fleet.selected["headSha"], "head-sha")
-        self.assertEqual(fleet.selected["oldChartVersion"], "25.30.0")
-        self.assertEqual(fleet.selected["newChartVersion"], "26.0.0")
+        self.assertEqual(fleet.selected["pr"]["number"], 42)
+        self.assertEqual(fleet.selected["pr"]["baseSha"], "base-sha")
+        self.assertEqual(fleet.selected["pr"]["headSha"], "head-sha")
+        self.assertEqual(fleet.selected["dependency"]["fromVersion"], "25.30.0")
+        self.assertEqual(fleet.selected["dependency"]["toVersion"], "26.0.0")
+        self.assertEqual(fleet.selected["rehearsalProfile"], "prometheus-2-to-3")
 
     def test_invalid_pr_never_starts_fleet(self) -> None:
         fleet = RecordingFleet()
@@ -112,6 +117,69 @@ class WebCandidateTests(unittest.TestCase):
         self.assertEqual(response.status_code, 409)
         self.assertIsNone(fleet.selected)
         self.assertIn("exact dependency change", response.json()["detail"])
+
+    def test_optional_remediation_requires_and_reuses_verified_regression(self) -> None:
+        selected = candidate().to_dict()
+        main = RecordingFleet(
+            {
+                "state": "complete",
+                "candidate": selected,
+                "jobs": [{"id": "proposed", "result": "FAIL"}],
+            }
+        )
+        remediation = RecordingFleet()
+        app = create_app(
+            main,
+            candidate_service=CandidateService(),
+            remediation_fleet=remediation,
+        )
+
+        with TestClient(app) as client:
+            response = client.post("/api/remediation/start")
+
+        self.assertEqual(response.status_code, 202)
+        self.assertEqual(remediation.selected, selected)
+
+    def test_optional_remediation_cannot_run_before_regression(self) -> None:
+        remediation = RecordingFleet()
+        app = create_app(
+            RecordingFleet(),
+            candidate_service=CandidateService(),
+            remediation_fleet=remediation,
+        )
+
+        with TestClient(app) as client:
+            response = client.post("/api/remediation/start")
+
+        self.assertEqual(response.status_code, 409)
+        self.assertIsNone(remediation.selected)
+
+    def test_full_mode_preserves_three_universe_path_without_optional_fleet(self) -> None:
+        full = RecordingFleet(
+            {
+                "state": "idle",
+                "candidate": None,
+                "jobs": [
+                    {"id": "control"},
+                    {"id": "proposed"},
+                    {"id": "remediated"},
+                ],
+            }
+        )
+        app = create_app(
+            full,
+            candidate_service=CandidateService(),
+            full_mode=True,
+        )
+
+        with TestClient(app) as client:
+            state = client.get("/api/demo")
+            remediation = client.post("/api/remediation/start")
+
+        self.assertEqual(state.json()["mode"], "full")
+        self.assertFalse(state.json()["remediationAvailable"])
+        self.assertEqual(len(state.json()["jobs"]), 3)
+        self.assertEqual(remediation.status_code, 409)
 
 
 if __name__ == "__main__":

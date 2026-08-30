@@ -16,16 +16,14 @@ from urllib.request import Request, urlopen
 
 import yaml
 
+from kuberehearse.rehearsal_profile import RehearsalProfile, profile_for
+
 
 GITHUB_API = "https://api.github.com"
 REPOSITORY = "melnurx/kuberehearse"
 TARGET_FILE = "demo/renovate-prometheus/Chart.yaml"
 DEPENDENCY = "prometheus"
 DEPENDENCY_REPOSITORY = "https://prometheus-community.github.io/helm-charts"
-OLD_CHART_VERSION = "25.30.0"
-NEW_CHART_VERSION = "26.0.0"
-
-
 class GitHubCandidateError(RuntimeError):
     """Base class for candidate discovery failures."""
 
@@ -70,6 +68,52 @@ class UpgradeCandidate:
             "newChartVersion": values["new_chart_version"],
             "fetchedAt": values["fetched_at"],
             "source": values["source"],
+        }
+
+
+@dataclass(frozen=True)
+class RehearsalCandidate:
+    """A real GitHub candidate paired with an explicitly supported profile."""
+
+    upgrade: UpgradeCandidate
+    profile: RehearsalProfile | None
+
+    @property
+    def pr_number(self) -> int:
+        return self.upgrade.pr_number
+
+    @property
+    def head_sha(self) -> str:
+        return self.upgrade.head_sha
+
+    def to_dict(self) -> dict[str, Any]:
+        candidate = self.upgrade
+        profile = self.profile
+        return {
+            "pr": {
+                "number": candidate.pr_number,
+                "title": candidate.title,
+                "author": candidate.author_login,
+                "url": candidate.html_url,
+                "baseSha": candidate.base_sha,
+                "headSha": candidate.head_sha,
+                "branch": candidate.branch_name,
+                "fetchedAt": candidate.fetched_at,
+                "source": candidate.source,
+            },
+            "dependency": {
+                "name": candidate.dependency_name,
+                "source": profile.dependency_source if profile else None,
+                "fromVersion": candidate.old_chart_version,
+                "toVersion": candidate.new_chart_version,
+                "changedFile": candidate.changed_file,
+            },
+            "impact": profile.impact_dict() if profile else None,
+            "constants": list(profile.constants) if profile else [],
+            "rehearsalProfile": profile.id if profile else None,
+            "behaviourMetric": profile.behaviour_metric if profile else None,
+            "fixtureDisclosure": profile.fixture_disclosure if profile else None,
+            "remediation": profile.remediation_dict() if profile else None,
         }
 
 
@@ -204,11 +248,6 @@ class GitHubClient:
         old_chart = self._chart_at_ref(base_sha)
         new_chart = self._chart_at_ref(head_sha)
         old_version, new_version = validate_chart_transition(old_chart, new_chart)
-        if (old_version, new_version) != (OLD_CHART_VERSION, NEW_CHART_VERSION):
-            raise CandidateValidationError(
-                f"PR #{number} changes Prometheus {old_version} → {new_version}; "
-                f"expected {OLD_CHART_VERSION} → {NEW_CHART_VERSION}"
-            )
         html_url = self._required_string(pull, "html_url")
         expected_url = f"https://github.com/{REPOSITORY}/pull/{number}"
         if html_url != expected_url:
@@ -309,7 +348,18 @@ class UpgradeCandidateService:
         self.clock = clock
         self._last_state: dict[str, Any] | None = None
         self._last_checked = 0.0
-        self._last_candidate: UpgradeCandidate | None = None
+        self._last_candidate: RehearsalCandidate | None = None
+
+    @staticmethod
+    def _with_profile(candidate: UpgradeCandidate) -> RehearsalCandidate:
+        return RehearsalCandidate(
+            upgrade=candidate,
+            profile=profile_for(
+                candidate.dependency_name,
+                candidate.old_chart_version,
+                candidate.new_chart_version,
+            ),
+        )
 
     def snapshot(self, *, force: bool = False) -> dict[str, Any]:
         now = self.clock()
@@ -320,7 +370,8 @@ class UpgradeCandidateService:
         ):
             return copy.deepcopy(self._last_state)
         try:
-            candidate = self.client.discover()
+            discovered = self.client.discover()
+            candidate = self._with_profile(discovered) if discovered is not None else None
         except GitHubUnavailable as error:
             if self._last_candidate is not None:
                 state = {
@@ -337,22 +388,37 @@ class UpgradeCandidateService:
         else:
             self._last_candidate = candidate
             state = {
-                "status": "ready" if candidate is not None else "none",
+                "status": (
+                    "ready"
+                    if candidate is not None and candidate.profile is not None
+                    else "unsupported"
+                    if candidate is not None
+                    else "none"
+                ),
                 "candidate": candidate.to_dict() if candidate is not None else None,
-                "error": None,
+                "error": (
+                    "No rehearsal profile is available for this dependency transition."
+                    if candidate is not None and candidate.profile is None
+                    else None
+                ),
             }
         self._last_state = state
         self._last_checked = now
         return copy.deepcopy(state)
 
-    def validate(self, pr_number: int, head_sha: str) -> UpgradeCandidate:
+    def validate(self, pr_number: int, head_sha: str) -> RehearsalCandidate:
         try:
-            candidate = self.client.fetch_candidate(pr_number)
+            discovered = self.client.fetch_candidate(pr_number)
         except GitHubUnavailable:
             raise
+        candidate = self._with_profile(discovered)
         if candidate.head_sha != head_sha:
             raise CandidateValidationError(
                 f"PR #{pr_number} changed after selection; refresh and review it again"
+            )
+        if candidate.profile is None:
+            raise CandidateValidationError(
+                "No rehearsal profile is available for this dependency transition."
             )
         self._last_candidate = candidate
         self._last_state = {

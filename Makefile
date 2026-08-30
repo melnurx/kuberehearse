@@ -7,7 +7,7 @@ APP_VERSION ?= $(IMAGE_TAG)
 LOCAL_PORT ?= 8080
 CHART_DIR := ./charts/kuberehearse-demo
 
-.PHONY: build cluster import deploy status test port-forward prometheus-port-forward undeploy clean local-deploy unit-test rehearse-app rehearse-prometheus rehearse-prometheus-fixed rehearse-daytona daytona-run daytona-prometheus daytona-prometheus-fixed demo-daytona
+.PHONY: build cluster import deploy status test port-forward prometheus-port-forward undeploy clean local-deploy unit-test rehearse-app rehearse-prometheus rehearse-prometheus-fixed rehearse-daytona daytona-run daytona-prometheus daytona-prometheus-fixed demo-daytona demo-daytona-full
 
 build:
 	docker build --tag $(IMAGE_REPOSITORY):$(IMAGE_TAG) .
@@ -75,3 +75,6 @@ daytona-prometheus-fixed:
 
 demo-daytona:
 	.venv/bin/python -m kuberehearse demo --manual-start
+
+demo-daytona-full:
+	.venv/bin/python -m kuberehearse demo --manual-start --full
