@@ -8,6 +8,7 @@ import json
 import shlex
 import subprocess
 import tarfile
+import time
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable
@@ -144,10 +145,7 @@ class DaytonaAdapter:
                 region=sandbox_info.get("target"),
             )
 
-            architecture = self._remote(
-                ["uname", "-m"],
-                stage="architecture",
-            ).stdout.strip()
+            architecture = self._wait_for_architecture()
             if architecture not in {"x86_64", "amd64"}:
                 raise DaytonaError(
                     f"expected Daytona linux/amd64 sandbox, got {architecture!r}"
@@ -211,6 +209,27 @@ class DaytonaAdapter:
     def _emit(self, event: str, **payload: Any) -> None:
         if self.event_callback is not None:
             self.event_callback(event, payload)
+
+    def _wait_for_architecture(self, timeout_seconds: float = 90) -> str:
+        """Wait through Daytona's brief post-create readiness window."""
+
+        deadline = time.monotonic() + timeout_seconds
+        while True:
+            result = self._remote(
+                ["uname", "-m"],
+                stage="architecture",
+                check=False,
+            )
+            if result.returncode == 0:
+                return result.stdout.strip()
+            details = f"{result.stdout}\n{result.stderr}".lower()
+            if "being created" not in details or time.monotonic() >= deadline:
+                raise DaytonaError(
+                    f"Daytona architecture check failed with exit code "
+                    f"{result.returncode}"
+                )
+            print(f"Waiting for sandbox {self.sandbox} to become executable…", flush=True)
+            time.sleep(2)
 
     def _observe_rehearsal_line(self, line: str) -> None:
         stripped = line.strip()

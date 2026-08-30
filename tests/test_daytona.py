@@ -79,6 +79,26 @@ class DaytonaTests(unittest.TestCase):
                 root / "universe-output" / ".daytona-cli",
             )
 
+    def test_waits_for_fresh_sandbox_to_become_executable(self) -> None:
+        adapter = object.__new__(DaytonaAdapter)
+        adapter.sandbox = "fresh-sandbox"
+        creating = subprocess.CompletedProcess(
+            ["daytona", "exec"],
+            1,
+            stdout="",
+            stderr="sandbox is being created. Please wait for it to be ready",
+        )
+        ready = subprocess.CompletedProcess(
+            ["daytona", "exec"], 0, stdout="x86_64\n", stderr=""
+        )
+
+        with patch.object(adapter, "_remote", side_effect=[creating, ready]), patch(
+            "kuberehearse.daytona.time.sleep"
+        ):
+            architecture = adapter._wait_for_architecture()
+
+        self.assertEqual(architecture, "x86_64")
+
 
 if __name__ == "__main__":
     unittest.main()
