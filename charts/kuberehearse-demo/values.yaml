@@ -1,0 +1,58 @@
+replicaCount: 1
+
+image:
+  repository: kuberehearse-demo
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+app:
+  version: "0.1.0"
+  prometheusJob: kuberehearse-demo
+
+nameOverride: ""
+fullnameOverride: ""
+
+service:
+  type: ClusterIP
+  port: 80
+
+resources:
+  requests:
+    cpu: 25m
+    memory: 32Mi
+  limits:
+    cpu: 200m
+    memory: 128Mi
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+prometheus:
+  enabled: true
+  image:
+    repository: prom/prometheus
+    tag: v3.14.0
+    pullPolicy: IfNotPresent
+  scrapePath: /metrics
+  scrapeInterval: 5s
+  service:
+    port: 9090
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 300m
+      memory: 256Mi

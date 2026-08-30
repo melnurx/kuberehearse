@@ -1,0 +1,27 @@
+FROM docker:28.3.3-dind
+
+ARG TARGETARCH=amd64
+ARG K3D_VERSION=v5.9.0
+ARG KUBECTL_VERSION=v1.34.1
+ARG HELM_VERSION=v3.18.4
+
+RUN apk add --no-cache bash ca-certificates curl git make openssl tar
+
+RUN curl --fail --silent --show-error --location \
+      "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${TARGETARCH}/kubectl" \
+      --output /usr/local/bin/kubectl \
+    && chmod +x /usr/local/bin/kubectl
+
+RUN curl --fail --silent --show-error --location \
+      https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh \
+    | TAG="${K3D_VERSION}" bash
+
+RUN curl --fail --silent --show-error --location \
+      "https://get.helm.sh/helm-${HELM_VERSION}-linux-${TARGETARCH}.tar.gz" \
+      --output /tmp/helm.tar.gz \
+    && tar --extract --gzip --file /tmp/helm.tar.gz --directory /tmp \
+    && mv "/tmp/linux-${TARGETARCH}/helm" /usr/local/bin/helm \
+    && rm -rf /tmp/helm.tar.gz "/tmp/linux-${TARGETARCH}"
+
+WORKDIR /workspace/kuberehearse
+COPY . .

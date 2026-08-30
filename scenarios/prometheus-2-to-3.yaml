@@ -1,0 +1,48 @@
+apiVersion: kuberehearse.dev/v1alpha1
+kind: Rehearsal
+metadata:
+  name: prometheus-2-to-3
+spec:
+  cluster:
+    name: kuberehearse
+  build:
+    context: .
+    dockerfile: Dockerfile
+    repository: kuberehearse-demo
+  helm:
+    chart: charts/kuberehearse-demo
+    release: kuberehearse-demo
+    namespace: kuberehearse
+    deployment: kuberehearse-demo
+    deployments:
+      - kuberehearse-demo
+      - kuberehearse-demo-prometheus
+    service: kuberehearse-demo
+  baseline:
+    imageTag: "0.2.0"
+    appVersion: "0.2.0"
+    helmValues:
+      prometheus.image.tag: v2.55.1
+      prometheus.scrapePath: /legacy-metrics
+  upgrade:
+    imageTag: "0.2.0"
+    appVersion: "0.2.0"
+    helmValues:
+      prometheus.image.tag: v3.14.0
+      prometheus.scrapePath: /legacy-metrics
+  checks:
+    - name: prometheus-ready
+      service: kuberehearse-demo-prometheus
+      port: 9090
+      path: /-/ready
+      contains:
+        - Prometheus Server is Ready
+      eventuallySeconds: 20
+    - name: legacy-target-up
+      service: kuberehearse-demo-prometheus
+      port: 9090
+      path: /api/v1/query?query=up%7Bjob%3D%22kuberehearse-demo%22%7D
+      json:
+        status: success
+        data.result.0.value.1: "1"
+      eventuallySeconds: 20

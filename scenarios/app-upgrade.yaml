@@ -1,0 +1,48 @@
+apiVersion: kuberehearse.dev/v1alpha1
+kind: Rehearsal
+metadata:
+  name: app-upgrade
+spec:
+  cluster:
+    name: kuberehearse
+  build:
+    context: .
+    dockerfile: Dockerfile
+    repository: kuberehearse-demo
+  helm:
+    chart: charts/kuberehearse-demo
+    release: kuberehearse-demo
+    namespace: kuberehearse
+    deployment: kuberehearse-demo
+    service: kuberehearse-demo
+  baseline:
+    imageTag: "0.1.0"
+    appVersion: "0.1.0"
+  upgrade:
+    imageTag: "0.2.0"
+    appVersion: "0.2.0"
+  checks:
+    - name: liveness
+      path: /healthz
+      json:
+        status: ok
+    - name: readiness
+      path: /readyz
+      json:
+        status: ready
+    - name: application-info
+      path: /api/info
+      json:
+        app: kuberehearse-demo
+        version: $version
+    - name: prometheus-metrics
+      path: /metrics
+      contentType: prometheus
+      contains:
+        - kuberehearse_http_requests_total
+        - kuberehearse_app_info
+    - name: legacy-exporter-fixture
+      path: /legacy-metrics
+      contentType: absent
+      contains:
+        - kuberehearse_http_requests_total

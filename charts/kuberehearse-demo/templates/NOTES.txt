@@ -1,0 +1,14 @@
+1. Forward the service to localhost:
+
+   kubectl port-forward service/{{ include "kuberehearse-demo.fullname" . }} 8080:{{ .Values.service.port }} -n {{ .Release.Namespace }}
+
+2. In another terminal, verify the application:
+
+   curl http://localhost:8080/healthz
+   curl http://localhost:8080/api/info
+
+3. Inspect Prometheus targets:
+
+   kubectl port-forward service/{{ include "kuberehearse-demo.fullname" . }}-prometheus 9090:9090 -n {{ .Release.Namespace }}
+
+   Open http://localhost:9090/targets

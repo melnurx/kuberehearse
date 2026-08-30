@@ -1,0 +1,1 @@
+"""KubeRehearse demo application package."""
