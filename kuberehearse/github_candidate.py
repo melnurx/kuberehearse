@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import copy
 import json
+import os
 import time
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
@@ -141,9 +142,15 @@ def validate_chart_transition(old_chart: str, new_chart: str) -> tuple[str, str]
 
 
 class GitHubClient:
-    """Minimal unauthenticated GitHub REST client for one public repository."""
+    """Minimal read-only GitHub REST client for one public repository."""
 
-    def __init__(self, fetch_json: JsonFetcher | None = None) -> None:
+    def __init__(
+        self,
+        fetch_json: JsonFetcher | None = None,
+        *,
+        token: str | None = None,
+    ) -> None:
+        self._token = token or os.getenv("GITHUB_TOKEN") or os.getenv("GH_TOKEN")
         self._fetch_json = fetch_json or self._request_json
 
     def discover(self) -> UpgradeCandidate | None:
@@ -263,15 +270,17 @@ class GitHubClient:
             )
         return value
 
-    @staticmethod
-    def _request_json(path: str) -> Any:
+    def _request_json(self, path: str) -> Any:
+        headers = {
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "kuberehearse-hacksprint-demo",
+        }
+        if self._token:
+            headers["Authorization"] = f"Bearer {self._token}"
         request = Request(
             GITHUB_API + path,
-            headers={
-                "Accept": "application/vnd.github+json",
-                "X-GitHub-Api-Version": "2022-11-28",
-                "User-Agent": "kuberehearse-hacksprint-demo",
-            },
+            headers=headers,
         )
         try:
             with urlopen(request, timeout=8) as response:

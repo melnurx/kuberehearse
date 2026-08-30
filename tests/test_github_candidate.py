@@ -1,5 +1,6 @@
 import base64
 from copy import deepcopy
+from unittest.mock import patch
 import unittest
 
 from kuberehearse.github_candidate import (
@@ -73,6 +74,14 @@ class GitHubFixture:
 
 
 class GitHubCandidateTests(unittest.TestCase):
+    def test_public_mode_needs_no_token_and_optional_token_is_supported(self) -> None:
+        with patch.dict("os.environ", {}, clear=True):
+            self.assertIsNone(GitHubClient(lambda path: None)._token)
+        self.assertEqual(
+            GitHubClient(lambda path: None, token="optional-token")._token,
+            "optional-token",
+        )
+
     def test_extracts_exact_helm_dependency_version(self) -> None:
         self.assertEqual(extract_prometheus_dependency_version(OLD_CHART), "25.30.0")
         self.assertEqual(extract_prometheus_dependency_version(NEW_CHART), "26.0.0")

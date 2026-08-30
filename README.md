@@ -23,7 +23,7 @@ This opens <http://127.0.0.1:8765> **before provisioning anything**. The opening
 - the dependency still points at the Prometheus community chart repository; and
 - the selected head SHA has not changed when the button is clicked.
 
-No GitHub token, OAuth flow, write permission, webhook, or KubeRehearse GitHub App is involved. A public-API failure is shown explicitly. The process may retain the last metadata it genuinely fetched, but a fleet cannot start without fresh validation; it never fabricates a PR.
+No GitHub token, OAuth flow, write permission, webhook, or KubeRehearse GitHub App is required. A public-API failure is shown explicitly. The process may retain the last metadata it genuinely fetched, but a fleet cannot start without fresh validation; it never fabricates a PR. If the host has already exhausted GitHub's anonymous public quota, an optional `GITHUB_TOKEN` or `GH_TOKEN` raises the rate limit without adding any write operation or UI authentication flow.
 
 The PR is the real upstream Helm dependency boundary. The current hackathon engine deliberately remains a lightweight deterministic fixture: it executes the exact Prometheus runtime compatibility boundary introduced by that chart transition, **2.55.1 → 3.0.0**, without claiming to install the upstream chart.
 
